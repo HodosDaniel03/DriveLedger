@@ -159,7 +159,7 @@ test('carVertical: getCarVerticalUrl helper generates compliant tracking URLs', 
   );
 });
 
-test('carVertical: Placements across TCO, PPI, Comparator, and Guides have VinCheckBanner wired', () => {
+test('carVertical: Restrained high-intent placements on TCO, PPI, and Odometer Guide (removed from global Footer & Comparator)', () => {
   const tcoContent = fs.readFileSync(path.join(projectRoot, 'src/components/calculators/TcoCalculator.jsx'), 'utf8');
   assert.ok(tcoContent.includes('VinCheckBanner'), 'TcoCalculator must import and use VinCheckBanner');
   assert.ok(tcoContent.includes('placement="tco"'), 'TcoCalculator must specify placement="tco"');
@@ -169,20 +169,14 @@ test('carVertical: Placements across TCO, PPI, Comparator, and Guides have VinCh
   assert.ok(ppiContent.includes('placement="ppi"'), 'PreInspectionChecklist must specify placement="ppi"');
 
   const compContent = fs.readFileSync(path.join(projectRoot, 'src/components/calculators/VehicleComparator.jsx'), 'utf8');
-  assert.ok(compContent.includes('VinCheckBanner'), 'VehicleComparator must import and use VinCheckBanner');
-  assert.ok(compContent.includes('placement="comparator"'), 'VehicleComparator must specify placement="comparator"');
-
-  const blogContent = fs.readFileSync(path.join(projectRoot, 'src/pages/BlogPage.jsx'), 'utf8');
-  assert.ok(blogContent.includes('VinCheckBanner'), 'BlogPage must import and use VinCheckBanner');
-  assert.ok(blogContent.includes('placement="buyer-guide"'), 'BlogPage must specify placement="buyer-guide"');
+  assert.ok(!compContent.includes('placement="comparator"'), 'VehicleComparator must omit duplicate comparator affiliate banner');
 
   const guidesContent = fs.readFileSync(path.join(projectRoot, 'src/pages/GuidesPage.jsx'), 'utf8');
-  assert.ok(guidesContent.includes('VinCheckBanner'), 'GuidesPage must import and use VinCheckBanner');
-  assert.ok(guidesContent.includes('placement="buyer-guide"'), 'GuidesPage must specify placement="buyer-guide"');
+  assert.ok(guidesContent.includes('VinCheckBanner'), 'GuidesPage must import VinCheckBanner for odometer guide');
+  assert.ok(guidesContent.includes("currentGuide.slug === 'how-to-spot-odometer-rollback'"), 'GuidesPage must restrict VinCheckBanner solely to the odometer rollback guide');
 
   const footerContent = fs.readFileSync(path.join(projectRoot, 'src/components/layout/Footer.jsx'), 'utf8');
-  assert.ok(footerContent.includes('VinCheckBanner'), 'Footer must import and use VinCheckBanner');
-  assert.ok(footerContent.includes('placement="footer"'), 'Footer must specify placement="footer"');
+  assert.ok(!footerContent.includes('placement="footer"'), 'Global Footer must omit repetitive VinCheckBanner');
 });
 
 test('carVertical: VinCheckBanner implementation contains all mandated features', () => {

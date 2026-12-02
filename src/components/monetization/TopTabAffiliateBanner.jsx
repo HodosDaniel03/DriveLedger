@@ -55,6 +55,9 @@ export default function TopTabAffiliateBanner({
     );
   }
 
+  // Non-VIN placeholder affiliate banners are disabled
+  return null;
+
   const config = resolveAffiliateOffer({
     type,
     region,

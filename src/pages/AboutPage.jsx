@@ -236,7 +236,7 @@ export default function AboutPage({ onNavigateTab }) {
                 Commercial Firewall
               </span>
               <p className="text-xs leading-relaxed">
-                Our monetization relies on clearly marked affiliate partnerships (such as carVertical VIN history checks and Amazon OBD diagnostic scanners) and context-relevant advertising. No affiliate partner can purchase favorable TCO scores or suppress high-risk failure warnings.
+                Our monetization relies on clearly marked vehicle history partnerships (such as carVertical VIN provenance checks) and context-relevant display advertising. No commercial partner can purchase favorable TCO scores or suppress high-risk failure warnings.
               </p>
             </div>
             <div className="p-4 rounded-xl bg-surface-subtle/80 dark:bg-zinc-900/60 space-y-2">
@@ -251,39 +251,39 @@ export default function AboutPage({ onNavigateTab }) {
         </div>
       </Card>
 
-      {/* Operator Imprint / Legal Disclosure & Legal Information */}
+      {/* Independent Publication & Editorial Contact Information */}
       <section className="bg-surface-subtle dark:bg-[#121215] rounded-2xl p-6 sm:p-8 border border-border/80 dark:border-zinc-800 space-y-4 text-xs text-muted dark:text-zinc-400">
         <div className="flex items-center gap-2 font-bold text-ink dark:text-zinc-200 text-sm">
           <FileText aria-hidden="true" className="w-4 h-4 text-primary-600 dark:text-emerald-400 shrink-0" />
-          <span>Operator Imprint / Legal Disclosure &amp; Regulatory Information</span>
+          <span>Independent Digital Publication &amp; Editorial Governance</span>
         </div>
         <p className="leading-relaxed">
-          In compliance with the European Union e-Commerce Directive (2000/31/EC), the Hungarian Act CVIII of 2001 on Electronic Commerce Services, and international digital media transparency frameworks:
+          DriveLedger operates as an independent international automotive research and cost-modeling publication with zero automaker, dealership, or lender ownership:
         </p>
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 pt-2 text-ink dark:text-zinc-300">
           <div>
-            <span className="block text-muted dark:text-zinc-400 font-semibold">Service Provider:</span>
-            DriveLedger Analytics Platform
+            <span className="block text-muted dark:text-zinc-400 font-semibold">Publication:</span>
+            DriveLedger Automotive Research
           </div>
           <div>
             <span className="block text-muted dark:text-zinc-400 font-semibold">Official Domain:</span>
             mydriveledger.com
           </div>
           <div>
-            <span className="block text-muted dark:text-zinc-400 font-semibold">Contact Email:</span>
+            <span className="block text-muted dark:text-zinc-400 font-semibold">Editorial &amp; Technical Desk:</span>
             contact@mydriveledger.com
           </div>
           <div>
-            <span className="block text-muted dark:text-zinc-400 font-semibold">Hosting Infrastructure:</span>
+            <span className="block text-muted dark:text-zinc-400 font-semibold">Edge Delivery Infrastructure:</span>
             Cloudflare Pages (Global Anycast Edge)
           </div>
           <div>
-            <span className="block text-muted dark:text-zinc-400 font-semibold">Data Protection Officer:</span>
+            <span className="block text-muted dark:text-zinc-400 font-semibold">Privacy &amp; Legal Compliance:</span>
             legal@mydriveledger.com
           </div>
           <div>
-            <span className="block text-muted dark:text-zinc-400 font-semibold">Applicable Jurisdiction:</span>
-            European Union / Hungary
+            <span className="block text-muted dark:text-zinc-400 font-semibold">Regional Coverage:</span>
+            United States (USD) · United Kingdom (GBP) · European Union (EUR)
           </div>
         </div>
       </section>

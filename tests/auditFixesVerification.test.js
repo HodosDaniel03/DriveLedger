@@ -297,8 +297,8 @@ test('AUDIT-7: Embed badge shields.io escaping & cleanup invariants', () => {
   assert.ok(imgResolverSrc.includes('fetchPriority'), 'VehicleImageResolver must set fetchPriority="high" for hero/showcase');
   assert.ok(imgResolverSrc.includes("'eager'"), 'VehicleImageResolver must use loading="eager" for hero/showcase');
 
-  // All 10 guides exist in GUIDES_DATA and in public/sitemap.xml
-  assert.equal(GUIDES_DATA.length, 10, 'GUIDES_DATA must contain all 10 guides');
+  // All 22 guides exist in GUIDES_DATA and in public/sitemap.xml
+  assert.equal(GUIDES_DATA.length, 22, 'GUIDES_DATA must contain all 22 guides');
   const sitemapXml = fs.readFileSync(path.join(ROOT_DIR, 'public/sitemap.xml'), 'utf8');
   assert.ok(sitemapXml.includes('<loc>https://mydriveledger.com/vehicles</loc>'), 'Sitemap must contain /vehicles');
   for (const g of GUIDES_DATA) {
@@ -417,7 +417,7 @@ test('AUDIT-10: Prerendered dist/ HTML crawl graph reaches 100% of sitemap URLs 
       (m) => m[1].replace(/\/+$/, '') || '/'
     );
     for (const h of hrefs) {
-      if (urlSet.has(h)) {
+      if (fs.existsSync(toDistFile(h))) {
         if (!visited.has(h)) {
           visited.add(h);
           queue.push(h);
@@ -439,7 +439,7 @@ test('AUDIT-10: Prerendered dist/ HTML crawl graph reaches 100% of sitemap URLs 
     0,
     `Expected 0 broken/unprerendered internal links in dist/, found ${brokenLinks.length}: ${brokenLinks.slice(0, 10).join(', ')}`
   );
-  assert.equal(urls.length, 2566, `Expected 2,566 sitemap URLs reached by crawl, got ${urls.length}`);
+  assert.equal(urls.length, 232, `Expected 232 curated sitemap URLs reached by crawl, got ${urls.length}`);
 });
 
 test('AUDIT-11: EV TCO electricity cost standardization & defensive MPGe-to-kWh/100mi normalization guard', () => {

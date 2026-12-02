@@ -1117,33 +1117,15 @@ export default function TcoCalculator({
         facts={tcoTldrFacts}
       />
 
-      {/* Restrained Partner Verification & Insurance/Finance Slots (Zero CLS, Away from Sliders) */}
-      {(() => {
-        const insItem = (tco.breakdown || []).find((c) => c.id === 'insurance');
-        const intItem = (tco.breakdown || []).find((c) => c.id === 'interest');
-        const combinedUsd = (insItem?.amountUsd || 0) + (intItem?.amountUsd || 0);
-        const combinedSharePct = Math.round((insItem?.sharePct || 0) + (intItem?.sharePct || 0));
-        return (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
-            <VinCheckBanner
-              placement="tco"
-              vehicleName={isVehicleSelected ? activePreset.name : ''}
-              purchasePriceUsd={isVehicleSelected ? purchasePriceUsd : undefined}
-              vehiclePriceFormatted={isVehicleSelected ? formatCurrency(purchasePriceUsd) : undefined}
-              odometerMiles={isVehicleSelected ? odometerMiles : undefined}
-              compact={true}
-            />
-            <AffiliateCTA
-              type="insurance-finance"
-              vehicleName={isVehicleSelected ? activePreset.name : 'your vehicle'}
-              purchasePriceUsd={isVehicleSelected ? purchasePriceUsd : undefined}
-              odometerMiles={isVehicleSelected ? odometerMiles : undefined}
-              insuranceAndInterest5YrUsd={isVehicleSelected ? combinedUsd : undefined}
-              insuranceSharePct={isVehicleSelected ? combinedSharePct : undefined}
-            />
-          </div>
-        );
-      })()}
+      {/* Restrained VIN History Verification Slot (Zero CLS, Away from Sliders) */}
+      <VinCheckBanner
+        placement="tco"
+        vehicleName={isVehicleSelected ? activePreset.name : ''}
+        purchasePriceUsd={isVehicleSelected ? purchasePriceUsd : undefined}
+        vehiclePriceFormatted={isVehicleSelected ? formatCurrency(purchasePriceUsd) : undefined}
+        odometerMiles={isVehicleSelected ? odometerMiles : undefined}
+        compact={true}
+      />
 
       {/* Tucked Crawlable & Find-in-Page Searchable Editorial Methodology + Internal Links */}
       <details className="dl-disclosure group rounded-2xl border border-border/80 dark:border-zinc-800 bg-surface dark:bg-[#121215] px-5 sm:px-6 py-2 shadow-card">

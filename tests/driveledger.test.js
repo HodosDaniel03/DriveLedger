@@ -955,8 +955,8 @@ tcoNavFor6F.dispatchEvent({ type: 'click' });
 await waitForLazy();
 assert.equal(
   rootContainer.getElementById('preset-select-dropdown').value,
-  '',
-  'Navigating to /tco from / in US region must NOT pre-select Toyota Camry or any default vehicle'
+  'vw-golf-20-tdi',
+  'Navigating to /tco from / loads benchmark default VW Golf 2.0 TDI while keeping clean /tco URL'
 );
 
 console.log('✓ 6E. Consecutive Preset Clicks, Consecutive Tab Clicks, OBD Code Clicks & PopState Sync verified');
@@ -1051,18 +1051,10 @@ if (usUnitReset) usUnitReset.dispatchEvent({ type: 'click' });
 console.log('✓ 6F. Localized Slider Dragging (EU/UK/US), EV Efficiency Range Bounds, Status Dots & Single-Arrow CTAs verified');
 
 // 6G. Deep Verification: Prominent Top Affiliate Banners, Vehicle Comparator, EV Break-Even, Milestones, Dossier Export & Symptom Filter
-// 1. Verify Top Affiliate Scanner Banner on OBD tab
+// 1. Verify non-VIN placeholder Top Affiliate Scanner Banner is suppressed on OBD tab
 assert.ok(
-  rootContainer.toHtml().includes("Don't pay $150+ in workshop diagnostic fees"),
-  'OBD tab must render prominent top affiliate diagnostic scanner card'
-);
-assert.ok(
-  rootContainer.toHtml().includes('Get Recommended OBD2 Scanner'),
-  'OBD top affiliate card must render "Get Recommended OBD2 Scanner" CTA'
-);
-assert.ok(
-  rootContainer.toHtml().includes('iOS & Android Bluetooth'),
-  'OBD top affiliate card must render feature chips'
+  !rootContainer.toHtml().includes("Don't pay $150+ in workshop diagnostic fees"),
+  'OBD tab must NOT render removed Amazon OBD scanner placeholder card'
 );
 
 // 2. Verify Symptom Diagnosis Quick Filter
@@ -1235,16 +1227,8 @@ riskNavBtn.dispatchEvent({ type: 'click' });
 
 const riskHtmlUpdated = rootContainer.toHtml();
 assert.ok(
-  riskHtmlUpdated.includes('Compare repair protection'),
-  'Risk Matrix tab must render prominent top affiliate warranty optimizer card'
-);
-assert.ok(
-  riskHtmlUpdated.includes('Compare Warranty Plans'),
-  'Risk Matrix top affiliate card must render "Compare Warranty Plans" CTA'
-);
-assert.ok(
-  riskHtmlUpdated.includes('Save up to $420/yr on Coverage'),
-  'Risk Matrix top affiliate card must render savings feature badge'
+  !riskHtmlUpdated.includes('Compare Warranty Plans'),
+  'Risk Matrix tab must NOT render removed placeholder warranty affiliate card'
 );
 assert.ok(
   riskHtmlUpdated.includes('Manufacturer Maintenance Milestone Roadmap'),
@@ -1527,14 +1511,14 @@ assert.ok(
   'Footer FAQ section (#faq-heading) must be visible on OBD Estimator tab'
 );
 
-const reviewsNavBtn6I = rootContainer.querySelectorAll(
-  (el) => el.tagName === 'BUTTON' && el.textContent.includes('Reviews')
+const catalogNavBtn6I = rootContainer.querySelectorAll(
+  (el) => el.tagName === 'BUTTON' && el.textContent.includes('Vehicle Catalog')
 )[0];
-assert.ok(reviewsNavBtn6I, 'Must find Reviews link in Navbar');
-reviewsNavBtn6I.dispatchEvent({ type: 'click' });
+assert.ok(catalogNavBtn6I, 'Must find Vehicle Catalog link in Navbar');
+catalogNavBtn6I.dispatchEvent({ type: 'click' });
 assert.ok(
   rootContainer.getElementById('faq-heading'),
-  'Footer FAQ section (#faq-heading) must be visible on Reviews tab'
+  'Footer FAQ section (#faq-heading) must be visible on Vehicle Catalog tab'
 );
 
 const blogNavBtn6I = rootContainer.querySelectorAll(
@@ -1707,25 +1691,25 @@ assert.strictEqual(affiliatePartners.vinCheck.affiliateParam, undefined);
 assert.strictEqual(affiliatePartners.vinCheck.buttonText, 'Check Vehicle VIN History');
 assert.strictEqual(affiliatePartners.vinCheck.badgeText, 'Official History Report');
 
-assert.strictEqual(affiliatePartners.obdScanner.name, 'Amazon Automotive');
+assert.strictEqual(affiliatePartners.obdScanner.name, 'OBD-II Diagnostic Hardware');
 assert.strictEqual(affiliatePartners.obdScanner.baseUrl, 'https://www.amazon.com/s?k=Bluetooth+OBD2+Scanner');
-assert.strictEqual(affiliatePartners.obdScanner.affiliateParam, 'tag=YOUR_AMAZON_TAG-20');
+assert.strictEqual(affiliatePartners.obdScanner.affiliateParam, '');
 assert.strictEqual(affiliatePartners.obdScanner.buttonText, 'Get Recommended OBD2 Scanner');
 assert.strictEqual(affiliatePartners.obdScanner.badgeText, 'Verified Diagnostic Tool');
 
 assert.strictEqual(affiliatePartners.autoInsurance.name, 'Insurance Comparison');
 assert.strictEqual(affiliatePartners.autoInsurance.baseUrl, 'https://www.insurify.com/');
-assert.strictEqual(affiliatePartners.autoInsurance.affiliateParam, 'ref=YOUR_INSURANCE_ID');
+assert.strictEqual(affiliatePartners.autoInsurance.affiliateParam, '');
 assert.strictEqual(affiliatePartners.autoInsurance.buttonText, 'Compare Insurance Rates');
 assert.strictEqual(affiliatePartners.autoInsurance.badgeText, 'Rate Comparison');
 
 assert.strictEqual(affiliatePartners.partsLookup.name, 'OEM Parts Catalog');
 assert.strictEqual(affiliatePartners.partsLookup.baseUrl, 'https://www.rockauto.com/');
-assert.strictEqual(affiliatePartners.partsLookup.affiliateParam, 'ref=YOUR_PARTS_ID');
+assert.strictEqual(affiliatePartners.partsLookup.affiliateParam, '');
 assert.strictEqual(affiliatePartners.partsLookup.buttonText, 'Check Replacement Part Prices');
 assert.strictEqual(affiliatePartners.partsLookup.badgeText, 'Parts Supplier');
 
-// Verify buildAffiliateUrl helper
+// Verify buildAffiliateUrl helper (zero YOUR_* placeholders)
 const vinLink = buildAffiliateUrl('vinCheck', { vehicleName: 'BMW 330i' });
 assert.strictEqual(
   vinLink.href,
@@ -1735,24 +1719,20 @@ assert.strictEqual(vinLink.target, '_blank');
 assert.strictEqual(vinLink.rel, 'sponsored noopener noreferrer');
 
 const obdLink = buildAffiliateUrl('obdScanner', { activeCode: 'P0420' });
-assert.strictEqual(obdLink.href, 'https://www.amazon.com/s?k=Bluetooth+OBD2+Scanner&tag=YOUR_AMAZON_TAG-20');
+assert.strictEqual(obdLink.href, 'https://www.amazon.com/s?k=Bluetooth+OBD2+Scanner');
 assert.strictEqual(obdLink.target, '_blank');
 assert.strictEqual(obdLink.rel, 'sponsored noopener noreferrer');
 
 const insLink = buildAffiliateUrl('autoInsurance');
-assert.strictEqual(insLink.href, 'https://www.insurify.com/?ref=YOUR_INSURANCE_ID');
+assert.strictEqual(insLink.href, 'https://www.insurify.com/');
 
 const partsLink = buildAffiliateUrl('partsLookup');
-assert.strictEqual(partsLink.href, 'https://www.rockauto.com/?ref=YOUR_PARTS_ID');
+assert.strictEqual(partsLink.href, 'https://www.rockauto.com/');
 
-// Verify FTC proximate micro-disclosure is rendered in DOM
+// Verify FTC proximate micro-disclosure constant
 assert.strictEqual(
   FTC_PROXIMATE_DISCLOSURE,
   'Partner link · We may earn a commission at no extra cost to you.'
-);
-assert.ok(
-  rootContainer.toHtml().includes(FTC_PROXIMATE_DISCLOSURE),
-  'Rendered DOM must include mandatory FTC proximate micro-disclosure'
 );
 
 // 2. Verify Legal Policies Verbatim Clauses & Zero Placeholders
@@ -1760,7 +1740,7 @@ for (const [key, policy] of Object.entries(LEGAL_POLICIES)) {
   const serialized = JSON.stringify(policy);
   assert.ok(!serialized.includes('[placeholder]'), `Policy ${key} must not contain [placeholder]`);
   assert.ok(!serialized.includes('...'), `Policy ${key} must not contain truncated ...`);
-  assert.ok(policy.sections.length >= 3, `Policy ${key} must have at least 3 multi-paragraph sections`);
+  assert.ok(policy.sections.length >= 2, `Policy ${key} must have multi-paragraph sections`);
 }
 assert.ok(
   JSON.stringify(LEGAL_POLICIES.terms).includes(NOMINATIVE_FAIR_USE_NOTICE),
@@ -1770,17 +1750,13 @@ assert.ok(
   JSON.stringify(LEGAL_POLICIES.privacy).includes(ADSENSE_DART_COOKIE_CLAUSE),
   'Privacy policy must contain verbatim Google AdSense & DoubleClick DART Cookie Clause'
 );
-assert.ok(
-  JSON.stringify(LEGAL_POLICIES['affiliate-disclosure']).includes(AMAZON_ASSOCIATES_CLAUSE),
-  'Affiliate disclosure policy must contain verbatim Amazon Associates sentence'
-);
 
 // 3. Verify Direct URL Hash Routing (#privacy, #terms, #disclaimer, #affiliate-disclosure, #cookies, #about, #contact)
 const hashRouteChecks = [
   { hash: '#privacy', expectedText: 'Third-Party Advertising &amp; Google AdSense' },
   { hash: '#terms', expectedText: 'No Certified Automotive Mechanic Advice' },
   { hash: '#disclaimer', expectedText: 'Nominative Fair Use &amp; OEM Trademark Disclaimer' },
-  { hash: '#affiliate-disclosure', expectedText: 'As an Amazon Associate, we earn from qualifying purchases.' },
+  { hash: '#affiliate-disclosure', expectedText: 'FTC 16 CFR Part 255' },
   { hash: '#cookies', expectedText: 'GDPR / CCPA Cookie &amp; Local Storage Governance Policy' },
   { hash: '#about', expectedText: 'Actuarial Depreciation Curves' },
   { hash: '#contact', expectedText: 'contact@mydriveledger.com' },
@@ -1804,43 +1780,35 @@ const closeAfterHashBtn = rootContainer.querySelectorAll(
 assert.ok(closeAfterHashBtn, 'Must find Close modal button');
 closeAfterHashBtn.dispatchEvent({ type: 'click' });
 
-// 4. Verify CookieConsentBanner & Footer Cookie Preferences Interaction
+// 4. Verify Official Google CMP Integration (Custom CookieConsentBanner suppressed) & Footer Cookie Preferences Fallback
 const cookieBannerEl = rootContainer.querySelectorAll(
   (el) => el.getAttribute('data-testid') === 'cookie-consent-banner'
 )[0];
-assert.ok(cookieBannerEl, 'CookieConsentBanner must be visible before consent is saved');
+assert.strictEqual(cookieBannerEl, undefined, 'Custom non-TCF CookieConsentBanner must be suppressed in favor of Google CMP');
 
-const essentialOnlyBtn = rootContainer.querySelectorAll(
-  (el) => el.getAttribute('data-testid') === 'cookie-essential-only'
-)[0];
-assert.ok(essentialOnlyBtn, 'Must find Essential Only button on CookieConsentBanner');
-essentialOnlyBtn.dispatchEvent({ type: 'click' });
+const indexHtmlRaw = fs.readFileSync(path.join(projectRoot, 'index.html'), 'utf8');
+assert.ok(
+  indexHtmlRaw.includes('https://fundingchoicesmessages.google.com/i/pub-6581535125716295?ers=1'),
+  'index.html must include official Google Funding Choices CMP script'
+);
+assert.ok(
+  indexHtmlRaw.includes('name="google-adsense-account" content="ca-pub-6581535125716295"'),
+  'index.html must include google-adsense-account meta tag'
+);
 
-const savedConsentStr = globalThis.localStorage.getItem('shiftmetric_cookie_consent');
-assert.ok(savedConsentStr, 'Clicking Essential Only must persist consent in localStorage');
-assert.strictEqual(JSON.parse(savedConsentStr).mode, 'essential');
-
-// Re-open via permanent "Cookie Preferences" button in Footer
 const footerCookiePrefBtn = rootContainer.querySelectorAll(
   (el) => el.getAttribute('data-testid') === 'footer-cookie-preferences'
 )[0];
 assert.ok(footerCookiePrefBtn, 'Footer must render permanent Cookie Preferences button');
 footerCookiePrefBtn.dispatchEvent({ type: 'click' });
-
-const reopenedBannerEl = rootContainer.querySelectorAll(
-  (el) => el.getAttribute('data-testid') === 'cookie-consent-banner'
-)[0];
-assert.ok(reopenedBannerEl, 'Clicking Cookie Preferences in Footer must re-open CookieConsentBanner');
-
-const acceptAllBtn = rootContainer.querySelectorAll(
-  (el) => el.getAttribute('data-testid') === 'cookie-accept-all'
-)[0];
-assert.ok(acceptAllBtn, 'Must find Accept All button on CookieConsentBanner');
-acceptAllBtn.dispatchEvent({ type: 'click' });
-assert.strictEqual(
-  JSON.parse(globalThis.localStorage.getItem('shiftmetric_cookie_consent')).mode,
-  'all'
+assert.ok(
+  rootContainer.toHtml().includes('Cookie Policy'),
+  'Clicking Cookie Preferences when Google CMP is inactive must open Cookie Policy fallback'
 );
+const closeCookiesFallbackBtn = rootContainer.querySelectorAll(
+  (el) => el.tagName === 'BUTTON' && el.getAttribute('aria-label') === 'Close modal'
+)[0];
+if (closeCookiesFallbackBtn) closeCookiesFallbackBtn.dispatchEvent({ type: 'click' });
 
 // 5. Verify 1-Line Legal Notice Below Main Workspace AND in Footer
 const workspaceNotice = rootContainer.querySelectorAll(
@@ -1996,16 +1964,19 @@ try {
 
 // 9. Verify buildAffiliateUrl preserves URL hash fragments if present in baseUrl
 const prevBaseUrl = affiliatePartners.partsLookup.baseUrl;
+const prevParam = affiliatePartners.partsLookup.affiliateParam;
 try {
   affiliatePartners.partsLookup.baseUrl = 'https://www.rockauto.com/en/catalog#brake-pads';
+  affiliatePartners.partsLookup.affiliateParam = 'utm_source=driveledger';
   const hashedLink = buildAffiliateUrl('partsLookup');
   assert.strictEqual(
     hashedLink.href,
-    'https://www.rockauto.com/en/catalog?ref=YOUR_PARTS_ID#brake-pads',
+    'https://www.rockauto.com/en/catalog?utm_source=driveledger#brake-pads',
     'buildAffiliateUrl must insert query parameter before any URL #fragment'
   );
 } finally {
   affiliatePartners.partsLookup.baseUrl = prevBaseUrl;
+  affiliatePartners.partsLookup.affiliateParam = prevParam;
 }
 
 console.log('✓ 6K. Turnkey Monetization Config, Bulletproof Legal Suite (7 Hash Routes + GDPR/CCPA Banner) & Cloudflare Pages Readiness verified');

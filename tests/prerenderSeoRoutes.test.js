@@ -280,9 +280,9 @@ test('4. injectRouteMetadata: Idempotency check — running multiple times does 
 // 5. ROUTE COLLECTION & ENUMERATION INTEGRITY
 // ============================================================================
 
-test('5. collectAllSeoRoutes: Generates complete inventory of 2,565 programmatic SEO routes (including 35 brand hubs)', () => {
+test('5. collectAllSeoRoutes: Generates complete inventory of 2,577 static SEO routes (including 35 brand hubs & 22 guides)', () => {
   const routes = collectAllSeoRoutes();
-  assert.equal(routes.length, 2565, 'Total route count must match 2,565 programmatic SEO routes');
+  assert.equal(routes.length, 2577, 'Total route count must match 2,577 static SEO routes');
 
   const pathSet = new Set(routes.map((r) => r.path));
 
@@ -468,35 +468,36 @@ test('8. injectRouteMetadata: Injects fallback canonical link when template lack
 // 9. SITEMAP AND PRERENDER 1:1 PARITY TEST
 // ============================================================================
 
-test('9. Sitemap vs Prerender Parity: 100% 1-to-1 exact match with zero query params or unprerendered URLs', () => {
+test('9. Curated Sitemap & Robots Governance: Every sitemap URL is prerendered with index,follow while thin permutations carry noindex,follow', () => {
   const { xml, count } = generateSitemapXml();
   const prerenderRoutes = collectAllSeoRoutes();
 
-  // Prerender has 2,565 programmatic sub-routes + 1 root = 2,566
-  assert.equal(prerenderRoutes.length, 2565, 'Expected 2,565 programmatic prerender routes');
-  assert.equal(count, 2566, 'Expected exactly 2,566 sitemap URLs');
+  assert.equal(prerenderRoutes.length, 2577, 'Expected 2,577 prerender sub-routes (with 22 guides)');
+  assert.equal(count, 232, 'Expected 232 curated high-value canonical sitemap URLs');
 
   // Extract all sitemap URLs
   const sitemapUrls = [...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1]);
-  assert.equal(sitemapUrls.length, 2566, 'Extracted sitemap URLs count must equal 2,566');
+  assert.equal(sitemapUrls.length, 232, 'Extracted sitemap URLs count must equal 232');
 
   // Zero query parameter URLs
   const queryUrls = sitemapUrls.filter((u) => u.includes('?'));
   assert.equal(queryUrls.length, 0, `Sitemap must contain 0 query URLs, found: ${queryUrls.join(', ')}`);
 
-  // Zero redirecting URLs
+  // Zero redirecting or thin combinatorial URLs in sitemap
   assert.ok(!sitemapUrls.includes('https://mydriveledger.com/blog'), 'Sitemap must not contain /blog');
   assert.ok(!sitemapUrls.includes('https://mydriveledger.com/overview'), 'Sitemap must not contain /overview');
+  assert.ok(!sitemapUrls.includes('https://mydriveledger.com/reviews'), 'Sitemap must not contain /reviews');
+  assert.ok(!sitemapUrls.some((u) => u.includes('/60k-miles')), 'Sitemap must not contain mileage bracket permutations');
+  assert.ok(!sitemapUrls.some((u) => u.includes('/compare/')), 'Sitemap must not contain combinatorial compare permutations');
+  assert.ok(!sitemapUrls.some((u) => u.includes('/obd/')), 'Sitemap must not contain combinatorial vehicle×OBD permutations');
+  assert.ok(!sitemapUrls.some((u) => u.endsWith('-norm')), 'Sitemap must not contain *-norm duplicate presets');
 
-  // Set of expected URLs
-  const expectedUrls = new Set(prerenderRoutes.map((r) => `https://mydriveledger.com${r.path}`));
-  expectedUrls.add('https://mydriveledger.com/');
+  // Every sitemap URL must exist in prerendered routes
+  const prerenderUrlSet = new Set(prerenderRoutes.map((r) => `https://mydriveledger.com${r.path}`));
+  prerenderUrlSet.add('https://mydriveledger.com/');
 
   for (const url of sitemapUrls) {
-    assert.ok(expectedUrls.has(url), `Sitemap URL missing from prerender inventory: ${url}`);
-  }
-  for (const url of expectedUrls) {
-    assert.ok(sitemapUrls.includes(url), `Prerender URL missing from sitemap inventory: ${url}`);
+    assert.ok(prerenderUrlSet.has(url), `Sitemap URL missing from prerender inventory: ${url}`);
   }
 
   // Ensure dist/overview does not exist as a duplicate static file

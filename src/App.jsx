@@ -9,7 +9,7 @@ import ScrollToTop from './components/common/ScrollToTop';
 import HomePage from './pages/HomePage';
 import DynamicSeoHead from './components/seo/DynamicSeoHead';
 import LegalModal from './components/legal/LegalModal';
-import CookieConsentBanner, { openPrivacySettings } from './components/legal/CookieConsentBanner';
+import { openPrivacySettings } from './components/legal/CookieConsentBanner';
 import {
   resolveLegalPolicyKey,
   WORKSPACE_LEGAL_NOTICE_LINE,
@@ -24,19 +24,22 @@ import {
 } from './data/seoMatrixData';
 import { parseBrandHubPath, getBrandBySlug } from './data/brandDirectory';
 
-// Code-split calculators & editorial/catalog pages to keep initial homepage bundle lean
-const TcoCalculator = lazy(() => import('./components/calculators/TcoCalculator'));
-const MaintenanceRiskMatrix = lazy(() => import('./components/calculators/MaintenanceRiskMatrix'));
-const ObdEstimator = lazy(() => import('./components/calculators/ObdEstimator'));
-const TechnicalMethodologyGuide = lazy(() => import('./components/seo/TechnicalMethodologyGuide'));
-const VehicleComparator = lazy(() => import('./components/calculators/VehicleComparator'));
-const PreInspectionChecklist = lazy(() => import('./components/home/PreInspectionChecklist'));
+// Eagerly import primary calculators & editorial pages so crawlers and reviewers never hit a Suspense loading flash
+import TcoCalculator from './components/calculators/TcoCalculator';
+import MaintenanceRiskMatrix from './components/calculators/MaintenanceRiskMatrix';
+import ObdEstimator from './components/calculators/ObdEstimator';
+import TechnicalMethodologyGuide from './components/seo/TechnicalMethodologyGuide';
+import VehicleComparator from './components/calculators/VehicleComparator';
+import PreInspectionChecklist from './components/home/PreInspectionChecklist';
+import AboutPage from './pages/AboutPage';
+import ContactPage from './pages/ContactPage';
+import GuidesPage from './pages/GuidesPage';
+import VehiclesCatalogPage from './pages/VehiclesCatalogPage';
+
 const BlogPage = lazy(() => import('./pages/BlogPage'));
-const ReviewsPage = lazy(() => import('./pages/ReviewsPage'));
-const AboutPage = lazy(() => import('./pages/AboutPage'));
-const ContactPage = lazy(() => import('./pages/ContactPage'));
-const GuidesPage = lazy(() => import('./pages/GuidesPage'));
-const VehiclesCatalogPage = lazy(() => import('./pages/VehiclesCatalogPage'));
+
+const BENCHMARK_DEFAULT_PRESET_A = 'vw-golf-20-tdi';
+const BENCHMARK_DEFAULT_PRESET_B = 'toyota-camry-hybrid';
 
 const PATH_TO_TAB = {
   '/': 'overview',
@@ -48,7 +51,7 @@ const PATH_TO_TAB = {
   '/checklist': 'checklist',
   '/vehicles': 'vehicles',
   '/methodology': 'methodology',
-  '/reviews': 'reviews',
+  '/reviews': 'methodology',
   '/blog': 'guides',
   '/guides': 'guides',
   '/about': 'about',
@@ -64,7 +67,7 @@ const TAB_TO_PATH = {
   checklist: '/checklist',
   vehicles: '/vehicles',
   methodology: '/methodology',
-  reviews: '/reviews',
+  reviews: '/methodology',
   blog: '/guides',
   guides: '/guides',
   about: '/about',
@@ -116,10 +119,14 @@ function parseHybridObdPath(pathname) {
   const rawCodeDecoded = safeDecodeUriComponent(match[2]);
   if (!rawPreset || !rawCodeDecoded) return null;
   const rawCode = rawCodeDecoded.toUpperCase();
+  const matchedPreset = VEHICLE_PRESETS.find((p) => p.id.toLowerCase() === rawPreset.toLowerCase());
+  const matchedCode = OBD_CODES.find((c) => c.code === rawCode);
+  const isCompatible =
+    matchedPreset && matchedCode ? isObdCompatibleWithVehicle(matchedPreset, matchedCode) : false;
   return {
     tab: 'obd',
-    preset: VEHICLE_PRESETS.some((p) => p.id === rawPreset) ? rawPreset : null,
-    code: OBD_CODES.some((c) => c.code === rawCode) ? rawCode : null,
+    preset: isCompatible ? matchedPreset.id : null,
+    code: isCompatible ? matchedCode.code : null,
   };
 }
 
@@ -308,7 +315,6 @@ function DriveLedgerWorkspace() {
   const [activeGuideSlug, setActiveGuideSlug] = useState(() => parseGuidePath(location.pathname)?.slug || null);
   const [activeBrandSlug, setActiveBrandSlug] = useState(() => parseBrandHubPath(location.pathname)?.brandSlug || null);
   const [activeLegalModal, setActiveLegalModal] = useState(resolveInitialLegalModal);
-  const [showCookieBannerOverride, setShowCookieBannerOverride] = useState(false);
 
   // Restore ?reg=US|UK|EU query parameter from shared links
   useEffect(() => {
@@ -910,11 +916,10 @@ function DriveLedgerWorkspace() {
     setActiveLegalModal(null);
   }, []);
 
-  // When visiting /do-not-sell, trigger Google CMP revocation message if available,
-  // falling back to our internal cookie settings modal.
+  // When visiting /do-not-sell, trigger Google CMP revocation message if available.
   useEffect(() => {
     if (activeLegalModal === 'do-not-sell') {
-      openPrivacySettings(() => setShowCookieBannerOverride(true));
+      openPrivacySettings();
     }
   }, [activeLegalModal]);
 
@@ -1021,7 +1026,7 @@ function DriveLedgerWorkspace() {
             activePolicy={activeLegalModal}
             onSelectPolicy={handleSelectLegalPolicy}
             onClose={handleCloseLegalModal}
-            onOpenCookieSettings={() => setShowCookieBannerOverride(true)}
+            onOpenCookieSettings={() => handleSelectLegalPolicy('cookies')}
           />
         ) : (
         /* Dynamic Calculator Workspace */
@@ -1032,6 +1037,20 @@ function DriveLedgerWorkspace() {
           aria-labelledby={`tab-${activeTab}`}
           className="min-h-[640px] animate-fade-in"
         >
+          {!hasSelectedVehicle && ['tco', 'risk', 'compare', 'checklist'].includes(activeTab) && (
+            <div
+              data-testid="benchmark-default-notice"
+              className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200/80 dark:border-emerald-900/50 bg-emerald-50/70 dark:bg-emerald-950/30 px-4 py-2.5 text-xs font-sans text-emerald-900 dark:text-emerald-200"
+            >
+              <span>
+                <strong>Benchmark Example Loaded:</strong>{' '}
+                {activeTab === 'compare'
+                  ? 'VW Golf 2.0 TDI vs. Toyota Camry Hybrid 2.5L — use the selectors below to compare any two models.'
+                  : 'VW Golf 2.0 TDI — click "Switch Car" below to inspect any of our 179+ benchmarked vehicles.'}
+              </span>
+            </div>
+          )}
+
           <Suspense
             fallback={
               <div className="min-h-[360px] flex items-center justify-center text-xs font-sans text-muted dark:text-zinc-400">
@@ -1060,8 +1079,8 @@ function DriveLedgerWorkspace() {
             {/* TAB 1: 5-YEAR TRUE COST TO OWN */}
             {activeTab === 'tco' && (
               <TcoCalculator
-                selectedPresetId={selectedPresetId}
-                hasSelectedVehicle={hasSelectedVehicle}
+                selectedPresetId={selectedPresetId || BENCHMARK_DEFAULT_PRESET_A}
+                hasSelectedVehicle={true}
                 initialOdometerMiles={riskOdometerOverride?.miles}
                 onSelectPreset={handleSelectPreset}
                 onNavigateToTco={handleNavigateToPresetTco}
@@ -1078,8 +1097,8 @@ function DriveLedgerWorkspace() {
             {/* TAB 2: MAINTENANCE CHECK & POWERTRAIN WEAR RISK */}
             {activeTab === 'risk' && (
               <MaintenanceRiskMatrix
-                selectedPresetId={selectedPresetId}
-                hasSelectedVehicle={hasSelectedVehicle}
+                selectedPresetId={selectedPresetId || BENCHMARK_DEFAULT_PRESET_A}
+                hasSelectedVehicle={true}
                 onSelectPreset={handleSelectPreset}
                 onNavigateToTco={handleNavigateToPresetTco}
                 onNavigateToRisk={handleNavigateToRiskMatrix}
@@ -1116,9 +1135,14 @@ function DriveLedgerWorkspace() {
             {/* TAB 4: VEHICLE COMPARATOR / SIDE-BY-SIDE COMPARISON */}
             {activeTab === 'compare' && (
               <VehicleComparator
-                primaryPresetId={selectedPresetId}
-                hasSelectedVehicle={hasSelectedVehicle}
-                secondaryPresetId={secondaryPresetId}
+                primaryPresetId={selectedPresetId || BENCHMARK_DEFAULT_PRESET_A}
+                hasSelectedVehicle={true}
+                secondaryPresetId={
+                  secondaryPresetId ||
+                  (selectedPresetId === BENCHMARK_DEFAULT_PRESET_B
+                    ? BENCHMARK_DEFAULT_PRESET_A
+                    : BENCHMARK_DEFAULT_PRESET_B)
+                }
                 onApplyPreset={handleSelectPreset}
                 onSelectSecondaryPreset={handleSelectSecondaryPreset}
                 onNavigateToTco={handleNavigateToPresetTco}
@@ -1133,8 +1157,8 @@ function DriveLedgerWorkspace() {
             {/* TAB 5: PRE-PURCHASE INSPECTION CHECKLIST (PPI) */}
             {activeTab === 'checklist' && (
               <PreInspectionChecklist
-                presetId={selectedPresetId}
-                hasSelectedVehicle={hasSelectedVehicle}
+                presetId={selectedPresetId || BENCHMARK_DEFAULT_PRESET_A}
+                hasSelectedVehicle={true}
                 onSelectPreset={handleSelectPreset}
                 onNavigateToObd={handleNavigateToObd}
                 onNavigateToHybridObd={handleNavigateToHybridObd}
@@ -1170,16 +1194,8 @@ function DriveLedgerWorkspace() {
             )}
 
             {/* SUBPAGE: METHODOLOGY & WHITE PAPER */}
-            {activeTab === 'methodology' && (
+            {(activeTab === 'methodology' || activeTab === 'reviews') && (
               <TechnicalMethodologyGuide onOpenLegalModal={handleOpenLegalModal} />
-            )}
-
-            {/* SUBPAGE: DRIVER REVIEWS */}
-            {activeTab === 'reviews' && (
-              <ReviewsPage
-                onNavigateToTco={handleNavigateToPresetTco}
-                onNavigateToRisk={handleNavigateToRiskMatrix}
-              />
             )}
 
             {/* TAB 6: BUYER GUIDES & EDITORIAL INSIGHTS */}
@@ -1212,7 +1228,7 @@ function DriveLedgerWorkspace() {
           {WORKSPACE_LEGAL_NOTICE_LINE}
         </p>
 
-        {/* Global Bottom Section (Ad Container, FAQ Accordion, Minimalist Footer, Modals) */}
+        {/* Global Bottom Section (FAQ Accordion, Minimalist Footer, Modals) */}
         <Footer
           onSelectTab={handleSelectTab}
           onSelectPreset={handleNavigateToPresetTco}
@@ -1220,15 +1236,9 @@ function DriveLedgerWorkspace() {
           onSelectHybridObd={handleNavigateToHybridObd}
           onNavigateToVehicles={handleNavigateToVehicles}
           onOpenLegalModal={handleOpenLegalModal}
-          onOpenCookiePreferences={() => setShowCookieBannerOverride(true)}
+          onOpenCookiePreferences={() => handleOpenLegalModal('cookies')}
           hideFaq={isDirectLegalPath || activeTab === 'overview' || activeTab === 'methodology'}
-          hideVinBanner={
-            isNotFoundRoute ||
-            isDirectLegalPath ||
-            ['tco', 'compare', 'checklist', 'guides', 'about', 'contact', 'methodology'].includes(
-              activeTab
-            )
-          }
+          hideVinBanner
           selectedPresetId={selectedPresetId}
           hasSelectedVehicle={hasSelectedVehicle}
         />
@@ -1240,16 +1250,9 @@ function DriveLedgerWorkspace() {
           activePolicy={activeLegalModal}
           onSelectPolicy={handleSelectLegalPolicy}
           onClose={handleCloseLegalModal}
-          onOpenCookieSettings={() => setShowCookieBannerOverride(true)}
+          onOpenCookieSettings={() => handleSelectLegalPolicy('cookies')}
         />
       )}
-
-      {/* Non-Intrusive Bottom GDPR / CCPA Cookie Consent Banner */}
-      <CookieConsentBanner
-        isOpenOverride={showCookieBannerOverride}
-        onCloseOverride={() => setShowCookieBannerOverride(false)}
-        onOpenPolicyModal={setActiveLegalModal}
-      />
     </div>
   );
 }

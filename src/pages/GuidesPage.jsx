@@ -345,12 +345,14 @@ export default function GuidesPage({ activeSlug, onSelectGuide, onNavigateTab })
           </div>
         </section>
 
-        {/* Official carVertical Vehicle History Verification Card */}
-        <VinCheckBanner
-          placement="buyer-guide"
-          vehicleName="your candidate vehicle"
-          className="my-6"
-        />
+        {/* Contextual VIN Verification Card (restricted solely to the odometer rollback guide) */}
+        {currentGuide.slug === 'how-to-spot-odometer-rollback' && (
+          <VinCheckBanner
+            placement="buyer-guide"
+            vehicleName="your candidate vehicle"
+            className="my-6"
+          />
+        )}
 
         {/* FAQ Accordion */}
         {currentGuide.faqs && currentGuide.faqs.length > 0 && (
@@ -540,12 +542,6 @@ export default function GuidesPage({ activeSlug, onSelectGuide, onNavigateTab })
           </Card>
         ))}
       </div>
-
-      {/* Official carVertical Vehicle History Banner */}
-      <VinCheckBanner
-        placement="buyer-guide"
-        className="mt-6"
-      />
 
       {filteredGuides.length === 0 && (
         <Card className="text-center py-12 space-y-3">

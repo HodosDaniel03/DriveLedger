@@ -59,6 +59,9 @@ export default function AffiliateCTA({
     );
   }
 
+  // Non-VIN placeholder affiliate blocks (Amazon / Insurance / Parts) are disabled
+  return null;
+
   const offer = resolveAffiliateOffer({
     type,
     region,

@@ -10,7 +10,6 @@ import { MONETIZATION_CONFIG } from '../../config/monetizationConfig';
 import {
   WORKSPACE_LEGAL_NOTICE_LINE,
   NOMINATIVE_FAIR_USE_NOTICE,
-  AMAZON_ASSOCIATES_CLAUSE,
 } from '../../data/legalPolicies';
 import { openPrivacySettings } from '../legal/CookieConsentBanner';
 import { BrandQuickJumpIndex } from '../seo/VehicleInternalLinks';
@@ -99,20 +98,7 @@ export default function Footer({
 
   return (
     <div className="mt-12 space-y-12">
-      {/* 1. Official carVertical Vehicle History Verification Card */}
-      {!hideVinBanner && (
-        <VinCheckBanner
-          placement="footer"
-          vehicleName={activePreset?.name || ''}
-          purchasePriceUsd={activePreset?.purchasePriceUsd}
-          vehiclePriceFormatted={activePreset?.purchasePriceUsd ? formatCurrency(activePreset.purchasePriceUsd) : undefined}
-          odometerMiles={activePreset?.defaultOdometerMiles}
-          compact={false}
-          className="max-w-[1380px] mx-auto w-full"
-        />
-      )}
-
-      {/* 2. Native Exclusive <details> FAQ Accordion (hidden on Overview & Methodology) */}
+      {/* 1. Native Exclusive <details> FAQ Accordion (hidden on Overview & Methodology) */}
       {!hideFaq && (
         <section aria-labelledby="faq-heading" className="max-w-[1380px] mx-auto w-full">
           <h2 id="faq-heading" className="scroll-mt-24 text-h2 font-sans font-bold tracking-tight text-ink dark:text-zinc-50 mb-5">
@@ -217,11 +203,6 @@ export default function Footer({
                 <li>
                   <a href="/guides" onClick={(e) => { e.preventDefault(); onSelectTab && onSelectTab('guides'); }} className="min-h-[44px] sm:min-h-0 inline-flex items-center hover:text-ink dark:hover:text-zinc-50 transition-colors">
                     Buyer Guides &amp; Insights
-                  </a>
-                </li>
-                <li>
-                  <a href="/reviews" onClick={(e) => { e.preventDefault(); onSelectTab && onSelectTab('reviews'); }} className="min-h-[44px] sm:min-h-0 inline-flex items-center hover:text-ink dark:hover:text-zinc-50 transition-colors">
-                    Driver Reviews
                   </a>
                 </li>
                 <li>
@@ -508,7 +489,7 @@ export default function Footer({
           {/* Legal Disclosure Line */}
           <div className="py-4 border-t border-border/80 dark:border-zinc-800 space-y-1.5 text-[11px] font-sans text-muted dark:text-zinc-400 leading-relaxed">
             <p data-testid="footer-legal-notice-line" className="font-medium text-body dark:text-zinc-300">
-              {WORKSPACE_LEGAL_NOTICE_LINE} {AMAZON_ASSOCIATES_CLAUSE}
+              {WORKSPACE_LEGAL_NOTICE_LINE}
             </p>
             <p className="text-[10px] text-faint dark:text-zinc-500">
               {NOMINATIVE_FAIR_USE_NOTICE}

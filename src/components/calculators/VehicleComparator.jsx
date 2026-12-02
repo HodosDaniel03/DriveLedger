@@ -249,7 +249,10 @@ export default function VehicleComparator({
     const supportsUntilFound =
       typeof HTMLElement !== 'undefined' && 'onbeforematch' in HTMLElement.prototype;
 
-    const panels = container.querySelectorAll('[role="tabpanel"]');
+    const panels =
+      typeof HTMLElement !== 'undefined'
+        ? container.querySelectorAll('[role="tabpanel"]')
+        : container.querySelectorAll((el) => el.getAttribute?.('role') === 'tabpanel');
     panels.forEach((panel) => {
       const tabId = panel.getAttribute('data-tab-id');
       if (tabId === activeCompTab) {
@@ -803,23 +806,6 @@ export default function VehicleComparator({
               </div>
             </div>
           </div>
-
-          {/* Restrained Winner VIN Verification Slot */}
-          {(() => {
-            const winVehicle = bIsWinner ? vehicleB : vehicleA;
-            const winPrice = bIsWinner ? priceB : priceA;
-            const winOdo = bIsWinner ? odoB : odoA;
-            return (
-              <div className="pt-4 border-t border-border/80 dark:border-zinc-800">
-                <VinCheckBanner
-                  placement="comparator"
-                  vehicleName={winVehicle.name}
-                  purchasePriceUsd={winPrice}
-                  odometerMiles={winOdo}
-                />
-              </div>
-            );
-          })()}
         </>
       )}
 

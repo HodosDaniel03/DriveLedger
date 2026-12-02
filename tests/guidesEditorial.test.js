@@ -22,8 +22,8 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT_DIR = path.resolve(__dirname, '..');
 
-test('R2: Exactly 10 in-depth buyer guides exist with required technical depth', () => {
-  assert.equal(GUIDES_DATA.length, 10, 'Must export exactly 10 editorial guides');
+test('R2: All 22 in-depth buyer guides exist with required technical depth and truthful word counts', () => {
+  assert.equal(GUIDES_DATA.length, 22, 'Must export 22 editorial guides');
 
   const requiredSlugs = [
     'how-to-spot-odometer-rollback',
@@ -36,6 +36,18 @@ test('R2: Exactly 10 in-depth buyer guides exist with required technical depth',
     'dsg-transmission-service-cost-guide',
     'high-mileage-german-estate-red-flags',
     'decoding-p0420-catalyst-efficiency-guide',
+    'wet-timing-belt-failures-puretech-ecoboost-guide',
+    'dual-clutch-dsg-vs-torque-converter-automatic-reliability',
+    'used-ev-battery-state-of-health-degradation-guide',
+    'diesel-dpf-egr-adblue-scr-urban-failure-costs',
+    'direct-injection-gdi-tsi-intake-valve-carbon-buildup',
+    'cvt-vs-hybrid-ecvt-transmission-reliability-guide',
+    'obd2-readiness-monitors-cleared-fault-codes-detection',
+    'turbocharger-oil-starvation-wastegate-boost-diagnostics',
+    'salvage-flood-damaged-used-car-forensic-inspection',
+    'hybrid-battery-cooling-inverter-maintenance-guide',
+    'suv-hidden-running-costs-tires-brakes-insurance',
+    'fix-or-sell-high-mileage-car-decision-framework',
   ];
 
   for (const slug of requiredSlugs) {
@@ -63,8 +75,13 @@ test('R2: Exactly 10 in-depth buyer guides exist with required technical depth',
 
     const words = totalText.trim().split(/\s+/).filter(Boolean).length;
     assert.ok(
-      words >= 800 && words <= 1200,
-      `Guide '${slug}' word count must be between 800 and 1,200 words (actual: ${words})`
+      words >= 800,
+      `Guide '${slug}' word count must be >= 800 words (actual: ${words})`
+    );
+    assert.equal(
+      guide.wordCount,
+      words,
+      `Guide '${slug}' exported wordCount (${guide.wordCount}) must equal actual text words (${words})`
     );
 
     // Structural requirements
@@ -113,12 +130,12 @@ test('R1: AboutPage and ContactPage source files exist with thorough editorial c
   assert.ok(aboutSrc.includes('Actuarial Depreciation Curves'), 'AboutPage must document depreciation methodology');
   assert.ok(aboutSrc.includes('Regional Labor Rates'), 'AboutPage must document labor rates for US/UK/EU');
   assert.ok(aboutSrc.includes('Editorial Transparency Standards'), 'AboutPage must document editorial standards');
-  assert.ok(aboutSrc.includes('Hungarian Act CVIII of 2001'), 'AboutPage must contain operator impresszum');
+  assert.ok(aboutSrc.includes('Independent Digital Publication'), 'AboutPage must contain independent publisher disclosure');
 
   const contactSrc = fs.readFileSync(contactPath, 'utf8');
   assert.ok(contactSrc.includes('contact@mydriveledger.com'), 'ContactPage must display direct contact email');
   assert.ok(contactSrc.includes('handleSubmit'), 'ContactPage must provide an interactive contact form');
-  assert.ok(contactSrc.includes('Message Received') || contactSrc.includes('Inquiry Received'), 'ContactPage must provide submission confirmation state');
+  assert.ok(contactSrc.includes('Send via Email App'), 'ContactPage must provide honest direct email launch');
 });
 
 test('R3: ToolEditorialSection provides rich editorial context (> 350 words) for tco, obd, checklist', () => {

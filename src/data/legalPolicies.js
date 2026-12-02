@@ -211,7 +211,7 @@ export const LEGAL_POLICIES = {
           `Legal Bases for Processing: (a) Consent (GDPR Article 6(1)(a)): In compliance with statutory requirements, we request your prior, explicit, and freely given consent via a certified Consent Management Platform (CMP) or consent banner before storing non-essential cookies, accessing device identifiers, or serving personalized advertisements tailored to your past browsing habits. (b) Legitimate Interest (GDPR Article 6(1)(f)): Where permitted under IAB TCF v2.2 specifications, certain basic operational functions (such as delivering non-personalized advertisements, measuring aggregate ad impressions, verifying ad viewability, combating click fraud, and ensuring infrastructure security) rely upon legitimate interests.`,
           `Personalized vs. Non-Personalized Ad Serving: If you grant consent for personalized advertising, Google AdSense uses cookies and mobile ad identifiers to personalize the advertisements you see. If you refuse or withdraw consent, Google AdSense serves non-personalized advertisements (NPAs) that are contextual rather than behavioral, using cookies solely for frequency capping, aggregate reporting, and fraud prevention.`,
           `Statutory Data Subject Rights (GDPR Articles 12–23): Under European law, you possess comprehensive statutory rights, including: the Right to Access your data (Article 15); the Right to Rectification (Article 16); the Right to Erasure / "Right to be Forgotten" (Article 17); the Right to Restrict processing (Article 18); the Right to Data Portability (Article 20); the Right to Object to processing based on legitimate interests or direct marketing (Article 21); and the Right not to be subjected to Automated Decision-Making (Article 22).`,
-          `Consent Withdrawal & Modification: You have the unqualified right to withdraw or modify your consent preferences at any time. You can invoke Google's official revocation dialog or our internal cookie management interface by clicking "Privacy & Cookie Settings (EU/UK)" in our global website footer or by adjusting browser cookie settings. Withdrawal does not affect the lawfulness of processing undertaken prior to revocation. For regulatory inquiries, contact our Data Protection Desk at ${legalEmail} or ${contactEmail}.`,
+          `Consent Withdrawal & Modification: You have the unqualified right to withdraw or modify your consent preferences at any time. You can invoke Google's official IAB TCF v2.2 consent revocation dialog (or review our Cookie Policy) by clicking "Privacy & Cookie Settings (EU/UK)" in our global website footer or by adjusting browser cookie settings. Withdrawal does not affect the lawfulness of processing undertaken prior to revocation. For regulatory inquiries, contact our Data Protection Desk at ${legalEmail} or ${contactEmail}.`,
         ],
       },
       {
@@ -253,7 +253,7 @@ export const LEGAL_POLICIES = {
         heading: '1. Technical Architecture of First-Party Local Storage & Essential Storage',
         paragraphs: [
           `${brandName} (https://${domain}) utilizes strictly necessary HTML5 Local Storage keys to preserve your user-interface configuration across browser sessions, alongside optional third-party advertising cookies that are strictly governed by your explicit consent preferences.`,
-          `Essential First-Party Local Storage Keys include: "shiftmetric_theme" (persists Light or Dark display mode), "shiftmetric_unit_region" (persists US, UK, or EU currency, distance, and consumption units), "shiftmetric_garage_v1" (stores your bookmarked vehicle presets locally on your device), and "shiftmetric_cookie_consent" (records your GDPR/CCPA privacy banner selection). These essential keys are stored solely on your client device, never leave your browser, and do not track your activity across third-party websites.`,
+          `Essential First-Party Local Storage Keys include display theme preferences ("driveledger_theme"), regional unit preferences (US, UK, or EU currency, distance, and consumption units), and locally saved vehicle bookmarks ("My Garage"). Advertising and GDPR/CCPA consent signals are managed via Google's certified Privacy & Messaging Consent Management Platform (Google Funding Choices, IAB TCF v2.2). Essential local storage keys remain on your device, never leave your browser, and do not track your activity across third-party websites.`,
         ],
       },
       {
@@ -350,25 +350,18 @@ export const LEGAL_POLICIES = {
     hash: '#affiliate-disclosure',
     shortLabel: 'Affiliate Disclosure',
     title: 'FTC Affiliate Disclosure & Editorial Independence Notice',
-    subtitle: `Full Compliance with US FTC 16 CFR Part 255 & Amazon Associates Program Operating Agreement | Last Updated: ${lastUpdated}`,
+    subtitle: `Full Compliance with US FTC 16 CFR Part 255 & Commercial Transparency Standards | Last Updated: ${lastUpdated}`,
     lastUpdated,
     sections: [
       {
         heading: '1. FTC 16 CFR Part 255 Material Connection Disclosure',
         paragraphs: [
-          `In accordance with the United States Federal Trade Commission (FTC) Guides Concerning the Use of Endorsements and Testimonials in Advertising (16 CFR Part 255), the UK Competition and Markets Authority (CMA) transparency guidelines, and European Union Unfair Commercial Practices Directive standards, ${brandName} (https://${domain}) discloses that we maintain commercial affiliate relationships with select automotive data, diagnostic hardware, replacement parts, and insurance comparison providers.`,
-          `When you click on a partner call-to-action button or hyperlink marked with a "Partner link" or "Sponsored" disclosure on our platform and subsequently complete a qualifying purchase, VIN history check, or rate inquiry on the partner's website, ${brandName} may receive a referral fee or affiliate commission. This commission comes at zero additional cost to you; the price you pay on the partner's website is identical whether you access it through ${brandName} or visit the vendor directly.`,
+          `In accordance with the United States Federal Trade Commission (FTC) Guides Concerning the Use of Endorsements and Testimonials in Advertising (16 CFR Part 255), the UK Competition and Markets Authority (CMA) transparency guidelines, and European Union Unfair Commercial Practices Directive standards, ${brandName} (https://${domain}) discloses that we maintain commercial affiliate relationships with select automotive vehicle-history providers (such as carVertical).`,
+          `When you click on a partner call-to-action button or hyperlink marked with a "Partner link" or "Sponsored" disclosure on our platform and subsequently complete a qualifying VIN history report purchase on the partner's website, ${brandName} may receive a referral fee or affiliate commission. This commission comes at zero additional cost to you; the price you pay on the partner's website is identical (or discounted via an applicable partner code) compared to visiting the vendor directly.`,
         ],
       },
       {
-        heading: '2. Mandatory Amazon Associates Disclosure',
-        paragraphs: [
-          AMAZON_ASSOCIATES_CLAUSE,
-          `Specifically, contextual links recommending Bluetooth OBD-II diagnostic scanners, battery testers, and automotive service equipment may direct users to Amazon.com or regional Amazon storefronts under the Amazon Services LLC Associates Program, an affiliate advertising program designed to provide a means for sites to earn advertising fees by advertising and linking to Amazon properties.`,
-        ],
-      },
-      {
-        heading: '3. Strict Firewall Between Monetization and Mathematical Algorithms',
+        heading: '2. Strict Firewall Between Monetization and Mathematical Algorithms',
         paragraphs: [
           `Reader trust and engineering accuracy are the foundation of ${brandName}. Revenue generated from contextual partner links and display advertising funds our cloud infrastructure, ongoing NHTSA/EPA telemetry dataset updates, and free public access to our calculators without paywalls or mandatory user sign-ups.`,
           `Our commercial partnerships never influence, alter, or bias our mathematical calculations. Every 5-year depreciation curve, thermodynamic urban wear multiplier, "Fix It or Sell It" verdict, and OBD-II fault probability distribution is computed deterministically from empirical market residuals, SAE J1979 diagnostic standards, and published workshop labor times. No automaker, dealership group, warranty provider, or affiliate partner can pay to alter a vehicle's Ownership Value Score or reliability rating on ${brandName}.`,
@@ -407,10 +400,10 @@ export const LEGAL_POLICIES = {
         ],
       },
       {
-        heading: '4. Imprint (Impresszum) | Independent Operator Identification & Contact',
+        heading: '4. Independent Publisher Identification & Editorial Contact',
         paragraphs: [
-          `${brandName} is operated as an independent digital publishing and web tool project (https://${domain}). To keep the calculators 100% free for all users, the site may include clearly labeled partner links (such as vehicle history report providers like carVertical or diagnostic tool retailers). Commercial links never alter our cost formulas or vehicle scores.`,
-          `Operator & Publisher (Impresszum pursuant to EU Directive 2000/31/EC & Hungarian Act CVIII of 2001 on Electronic Commerce Services): DriveLedger Editorial & Development (${domain}) · Operating Jurisdiction: European Union / Hungary · Electronic Contact: ${contactEmail} · Legal, Privacy (GDPR/CCPA) & Editorial Inquiries: ${legalEmail} · Edge Hosting & CDN Infrastructure: Cloudflare, Inc.`,
+          `${brandName} is operated as an independent digital automotive research and cost-modeling publication (https://${domain}). To keep the calculators 100% free for all users, the site may include clearly labeled vehicle history partner links (such as carVertical) and display advertising. Commercial relationships never alter our cost formulas or vehicle scores.`,
+          `Independent Publisher: DriveLedger Automotive Research (${domain}) · Electronic Editorial Contact: ${contactEmail} · Legal, Privacy (GDPR/UK GDPR/CCPA) & Compliance Inquiries: ${legalEmail} · Edge Hosting & CDN Infrastructure: Cloudflare, Inc.`,
         ],
       },
     ],
@@ -447,10 +440,10 @@ export const LEGAL_POLICIES = {
         ],
       },
       {
-        heading: '4. Statutory Imprint (Impresszum) & Service Provider Details',
+        heading: '4. Publisher & Infrastructure Details',
         paragraphs: [
-          `Service Provider & Editorial Operator: DriveLedger Editorial & Development (https://${domain}) · Jurisdiction: European Union / Hungary (in accordance with EU e-Commerce Directive 2000/31/EC and Hungarian Act CVIII of 2001).`,
-          `Direct Electronic Contact: ${contactEmail} (General & Affiliate Partnerships) · ${legalEmail} (Legal, GDPR Data Protection & Copyright) · Infrastructure & Hosting Provider: Cloudflare, Inc. (101 Townsend St, San Francisco, CA 94107, USA / Cloudflare European Edge Network).`,
+          `Independent Publication: DriveLedger Automotive Research (https://${domain}).`,
+          `Direct Electronic Contact: ${contactEmail} (Editorial, Technical & Commercial Inquiries) · ${legalEmail} (Legal, GDPR/CCPA Data Protection & Copyright) · Edge Hosting & CDN Infrastructure: Cloudflare, Inc. (101 Townsend St, San Francisco, CA 94107, USA / Global Anycast Edge).`,
         ],
       },
     ],

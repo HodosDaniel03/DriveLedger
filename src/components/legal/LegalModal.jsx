@@ -278,8 +278,11 @@ export default function LegalModal({
               data-testid="legal-modal-cookie-settings"
               onClick={() => {
                 openPrivacySettings(() => {
-                  onClose();
-                  onOpenCookieSettings();
+                  if (policy.id !== 'cookies' && typeof onSelectPolicy === 'function') {
+                    onSelectPolicy('cookies');
+                  } else if (typeof onOpenCookieSettings === 'function') {
+                    onOpenCookieSettings();
+                  }
                 });
               }}
               className="min-h-[44px] sm:min-h-0 rounded-lg border border-border-strong dark:border-zinc-700 bg-surface dark:bg-zinc-900 px-3.5 py-2 text-xs font-sans font-semibold text-ink dark:text-zinc-200 hover:bg-surface-subtle dark:hover:bg-zinc-800 transition-colors"

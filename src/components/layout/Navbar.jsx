@@ -36,8 +36,7 @@ export const SECONDARY_WORKSPACE_TABS = [
   { id: 'compare', label: 'Compare', fullLabel: 'Vehicle Comparator', icon: GitCompare, desc: '5-year TCO break-even graph and defect comparison', path: '/compare' },
   { id: 'checklist', label: 'PPI Checklist', fullLabel: 'Pre-Purchase Inspection Checklist', icon: CheckCircle2, desc: 'On-site inspection checklist & printable report', path: '/checklist' },
   { id: 'methodology', label: 'Methodology', fullLabel: 'Methodology & Data Sources', icon: BookOpen, desc: 'Mathematical models & data sources', path: '/methodology' },
-  { id: 'reviews', label: 'Reviews', fullLabel: 'Driver Reviews', icon: MessageSquare, desc: 'Owner feedback & repair quote comparisons', path: '/reviews' },
-  { id: 'about', label: 'About Us', fullLabel: 'About Us & Engineering Mission', icon: FileText, desc: 'Mission, engineering team & Imprint / Legal Disclosure', path: '/about' },
+  { id: 'about', label: 'About Us', fullLabel: 'About Us & Engineering Mission', icon: FileText, desc: 'Mission, engineering team & Independent Publication', path: '/about' },
   { id: 'contact', label: 'Contact', fullLabel: 'Contact Engineering Team', icon: MessageSquare, desc: 'Direct support & inquiries', path: '/contact' },
   { id: 'blog', label: 'Blog', fullLabel: 'Practical Automotive Guides', icon: FileText, desc: 'Deep-dive reliability & buying guides', path: '/guides' },
 ];

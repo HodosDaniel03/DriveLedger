@@ -11,6 +11,7 @@ import {
 import { FAQ_ITEMS } from '../../data/faqItems';
 import { MILEAGE_BRACKET_SLUGS } from '../../data/seoMatrixData';
 import { MONETIZATION_CONFIG } from '../../config/monetizationConfig';
+import { getRobotsDirectiveForPath } from '../../config/seoIndexingConfig';
 import { GUIDES_DATA } from '../../data/guidesData';
 import { LEGAL_POLICIES, resolveLegalPolicyKey } from '../../data/legalPolicies';
 import { resolveVehiclePhotoUrl } from '../common/vehicle/VehicleImageResolver';
@@ -136,19 +137,6 @@ function upsertCanonicalLink(href) {
     document.head.appendChild(link);
   }
   link.setAttribute('href', href);
-
-  // Upsert regional hreflang alternates for US, UK, EU, and x-default
-  const hreflangs = ['en-us', 'en-gb', 'en-ie', 'x-default'];
-  for (const lang of hreflangs) {
-    let alt = document.head.querySelector(`link[rel="alternate"][hreflang="${lang}"]`);
-    if (!alt) {
-      alt = document.createElement('link');
-      alt.setAttribute('rel', 'alternate');
-      alt.setAttribute('hreflang', lang);
-      document.head.appendChild(alt);
-    }
-    alt.setAttribute('href', href);
-  }
 }
 
 export default function DynamicSeoHead({
@@ -252,11 +240,15 @@ export default function DynamicSeoHead({
 
   const seoMetadata = useMemo(() => {
     const resolvedImageUrl = isVehicleSelected ? vehicleImageUrl : DEFAULT_OG_IMAGE;
-    const withImage = (meta) => ({
-      robots: 'index, follow',
-      ...meta,
-      imageUrl: meta.imageUrl || resolvedImageUrl,
-    });
+    const withImage = (meta) => {
+      const resolvedRobots =
+        meta.robots || getRobotsDirectiveForPath(meta.canonicalPath || currentPath || '/');
+      return {
+        robots: resolvedRobots,
+        ...meta,
+        imageUrl: meta.imageUrl || resolvedImageUrl,
+      };
+    };
 
     if (isNotFound) {
       const badPath =
@@ -297,7 +289,7 @@ export default function DynamicSeoHead({
         description = `DriveLedger Liability Disclaimer: Statistical financial estimates, workshop safety waivers, and nominative fair use declarations.`;
       } else if (resolvedLegalKey === 'affiliate-disclosure') {
         title = `FTC Affiliate Disclosure & Editorial Independence | ${MONETIZATION_CONFIG.brandName}`;
-        description = `DriveLedger FTC 16 CFR Part 255 compliance, Amazon Associates program disclosure, and algorithmic firewall guarantees.`;
+        description = `DriveLedger FTC 16 CFR Part 255 compliance, commercial partner disclosures, and algorithmic firewall guarantees.`;
       } else if (resolvedLegalKey === 'do-not-sell') {
         title = `Do Not Sell or Share My Personal Information | ${MONETIZATION_CONFIG.brandName}`;
         description = `Exercise your US state privacy rights under CCPA, CPRA, VCDPA, CPA, and CTDPA to opt out of the sale or sharing of personal information for cross-context behavioral advertising.`;

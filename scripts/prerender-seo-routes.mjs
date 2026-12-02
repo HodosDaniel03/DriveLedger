@@ -42,6 +42,7 @@ import { FAQ_ITEMS } from '../src/data/faqItems.js';
 import { generatePpiChecklist } from '../src/data/breakEvenAndPpi.js';
 import { getKnownIssuesForEngine } from '../src/data/vehicles/index.js';
 import { MONETIZATION_CONFIG } from '../src/config/monetizationConfig.js';
+import { getRobotsDirectiveForPath } from '../src/config/seoIndexingConfig.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -327,7 +328,7 @@ export function buildPrerenderedAppShell({
  */
 export function injectRouteMetadata(
   templateHtml,
-  { title, description, canonicalUrl, imageUrl, jsonLd, bodyHtml }
+  { title, description, canonicalUrl, imageUrl, jsonLd, bodyHtml, robots }
 ) {
   const escapedTitle = escapeHtml(title);
   const escapedDescription = escapeHtml(description);
@@ -339,6 +340,7 @@ export function injectRouteMetadata(
   } catch {
     routePath = '/';
   }
+  const resolvedRobots = escapeHtml(robots || getRobotsDirectiveForPath(routePath));
 
   let html = templateHtml;
 
@@ -358,6 +360,15 @@ export function injectRouteMetadata(
     html = html.replace(descRegex, newDescTag);
   } else {
     html = html.replace(/<\/title>/i, (m) => `${m}\n  ${newDescTag}`);
+  }
+
+  // 2b. Meta robots replacement / injection
+  const robotsRegex = /<meta\s+[^>]*name=["']robots["'][^>]*>/i;
+  const newRobotsTag = `<meta name="robots" content="${resolvedRobots}" />`;
+  if (robotsRegex.test(html)) {
+    html = html.replace(robotsRegex, newRobotsTag);
+  } else {
+    html = html.replace(newDescTag, `${newDescTag}\n  ${newRobotsTag}`);
   }
 
   // 3. Canonical link replacement / injection
@@ -499,7 +510,7 @@ export function collectAllSeoRoutes(options = {}) {
 
   const checklistLandingEditorialHtml = `<article aria-label="Pre-Purchase Inspection Methodology"><h2>Cold-Start Forensic Pre-Purchase Inspection (PPI) Protocol</h2><p>A structured on-site inspection protects used car buyers from concealed timing chain rattle, odometer rollback, structural collision repairs, and recently cleared emissions monitors. Always inspect the vehicle completely cold: starting an engine that has sat overnight exposes worn hydraulic tensioners, glow plug faults, blue oil-consumption smoke, and white coolant-leak exhaust plumes before thermal expansion masks them.</p><ol><li><strong>Cold Start &amp; Fluid Audit:</strong> Verify cold engine block, check coolant reservoir for oil emulsification, and listen for metallic rattle in the first 5 seconds.</li><li><strong>OBD-II &amp; Readiness Scan:</strong> Read active, pending, and permanent DTCs and confirm I/M readiness monitors were not reset immediately before your visit.</li><li><strong>Structural &amp; Paint Check:</strong> Inspect panel gaps, glass date stamps, strut tower welds, and brake rotor wear lips against claimed odometer mileage.</li><li><strong>20-Minute Operational Road Test:</strong> Reach full 90°C coolant and transmission fluid temperature to verify smooth shifts, straight braking, and clean boost delivery.</li><li><strong>Data-Backed Negotiation:</strong> Deduct itemized independent specialist repair midpoints for every flagged defect directly from your opening offer.</li></ol></article>${buildFaqDetailsHtml(FAQ_ITEMS.slice(2, 6), 'ppi-faq', 'Pre-Purchase Inspection FAQs')}${coreNavFooterHtml}`;
 
-  const aboutEditorialHtml = `<article aria-label="About DriveLedger"><section><h2>Our Mission &amp; Editorial Independence</h2><p>DriveLedger (${escapeHtml(MONETIZATION_CONFIG.domain)}) is an independent automotive engineering and financial analytics platform built for private used car buyers, everyday owners, and fleet analysts. We provide transparent 5-year True Cost to Own projections, mileage-adjusted powertrain failure probabilities, pre-purchase inspection checklists, and verified OBD-II workshop repair benchmarks across ${VEHICLE_PRESETS.length} vehicle configurations and ${BRAND_DIRECTORY.length} manufacturers.</p><p>We accept zero sponsorship from automobile manufacturers, franchised dealership groups, or captive auto lenders. All mathematical calculations run deterministically in your browser with zero mandatory sign-up and zero paywalls.</p></section><section><h2>Three Pillars of Our Engineering Methodology</h2><h3>1. Actuarial Depreciation Curves &amp; Used Vehicle Offsets</h3><p>Vehicle depreciation typically represents 40% to 55% of 5-year ownership cost. DriveLedger models non-linear residual decay across Years 1–3 showroom drop (20%–25% Year 1), Years 4–10 asymptotic stabilization (3%–7% annually), and a 5% salvage recovery floor, applying an annual mileage elasticity coefficient of 0.045 around the 12,500-mile baseline.</p><h3>2. Mileage Risk Weighting &amp; Thermodynamic Urban Multipliers</h3><p>Short city trips under 15 minutes prevent oil and exhaust aftertreatment systems from reaching operating temperature, triggering crankcase fuel dilution, EGR soot fouling, and DPF clogging. DriveLedger applies a 1.35x to 1.55x wear surcharge to affected subsystems under urban duty cycles.</p><h3>3. Regional Labor Rates Architecture (US, UK, EU)</h3><table><thead><tr><th>Market</th><th>Franchised Dealership</th><th>Independent Specialist</th><th>DIY Garage</th><th>Parts / Labor Split</th></tr></thead><tbody><tr><td>United States (USD)</td><td>$160 – $220 / hr</td><td>$95 – $135 / hr</td><td>$0 / hr</td><td>45% Parts / 55% Labor</td></tr><tr><td>United Kingdom (GBP)</td><td>£120 – £175 / hr</td><td>£65 – £95 / hr</td><td>£0 / hr</td><td>40% Parts / 60% Labor</td></tr><tr><td>European Union (EUR)</td><td>€110 – €160 / hr</td><td>€55 – €85 / hr</td><td>€0 / hr</td><td>50% Parts / 50% Labor</td></tr></tbody></table></section><section><h2>Commercial Firewall &amp; Operator Imprint</h2><p>Monetization relies on clearly labeled affiliate partnerships and display advertising. No partner can purchase favorable reliability scores or suppress known defect warnings. ${escapeHtml(NOMINATIVE_FAIR_USE_NOTICE)}</p><p>In compliance with the European Union e-Commerce Directive (2000/31/EC) and Hungarian Act CVIII of 2001 on Electronic Commerce Services:</p><dl><dt>Service Provider</dt><dd>DriveLedger Analytics Platform</dd><dt>Official Domain</dt><dd>${escapeHtml(MONETIZATION_CONFIG.domain)}</dd><dt>Editorial Contact</dt><dd>${escapeHtml(MONETIZATION_CONFIG.contactEmail)}</dd><dt>Data Protection Desk</dt><dd>${escapeHtml(MONETIZATION_CONFIG.legalEmail)}</dd><dt>Hosting Infrastructure</dt><dd>Cloudflare Pages (Global Anycast Edge)</dd><dt>Jurisdiction</dt><dd>European Union / Hungary</dd></dl></section></article>${coreNavFooterHtml}`;
+  const aboutEditorialHtml = `<article aria-label="About DriveLedger"><section><h2>Our Mission &amp; Editorial Independence</h2><p>DriveLedger (${escapeHtml(MONETIZATION_CONFIG.domain)}) is an independent automotive engineering and financial analytics platform built for private used car buyers, everyday owners, and fleet analysts. We provide transparent 5-year True Cost to Own projections, mileage-adjusted powertrain failure probabilities, pre-purchase inspection checklists, and verified OBD-II workshop repair benchmarks across ${VEHICLE_PRESETS.length} vehicle configurations and ${BRAND_DIRECTORY.length} manufacturers.</p><p>We accept zero sponsorship from automobile manufacturers, franchised dealership groups, or captive auto lenders. All mathematical calculations run deterministically in your browser with zero mandatory sign-up and zero paywalls.</p></section><section><h2>Three Pillars of Our Engineering Methodology</h2><h3>1. Actuarial Depreciation Curves &amp; Used Vehicle Offsets</h3><p>Vehicle depreciation typically represents 40% to 55% of 5-year ownership cost. DriveLedger models non-linear residual decay across Years 1–3 showroom drop (20%–25% Year 1), Years 4–10 asymptotic stabilization (3%–7% annually), and a 5% salvage recovery floor, applying an annual mileage elasticity coefficient of 0.045 around the 12,500-mile baseline.</p><h3>2. Mileage Risk Weighting &amp; Thermodynamic Urban Multipliers</h3><p>Short city trips under 15 minutes prevent oil and exhaust aftertreatment systems from reaching operating temperature, triggering crankcase fuel dilution, EGR soot fouling, and DPF clogging. DriveLedger applies a 1.35x to 1.55x wear surcharge to affected subsystems under urban duty cycles.</p><h3>3. Regional Labor Rates Architecture (US, UK, EU)</h3><table><thead><tr><th>Market</th><th>Franchised Dealership</th><th>Independent Specialist</th><th>DIY Garage</th><th>Parts / Labor Split</th></tr></thead><tbody><tr><td>United States (USD)</td><td>$160 – $220 / hr</td><td>$95 – $135 / hr</td><td>$0 / hr</td><td>45% Parts / 55% Labor</td></tr><tr><td>United Kingdom (GBP)</td><td>£120 – £175 / hr</td><td>£65 – £95 / hr</td><td>£0 / hr</td><td>40% Parts / 60% Labor</td></tr><tr><td>European Union (EUR)</td><td>€110 – €160 / hr</td><td>€55 – €85 / hr</td><td>€0 / hr</td><td>50% Parts / 50% Labor</td></tr></tbody></table></section><section><h2>Commercial Firewall &amp; Independent Publisher Information</h2><p>Monetization relies on clearly labeled vehicle history partner links and context-relevant display advertising. No commercial partner can purchase favorable reliability scores or suppress known defect warnings. ${escapeHtml(NOMINATIVE_FAIR_USE_NOTICE)}</p><dl><dt>Independent Publication</dt><dd>DriveLedger Automotive Research &amp; Analytics</dd><dt>Official Domain</dt><dd>${escapeHtml(MONETIZATION_CONFIG.domain)}</dd><dt>Editorial &amp; Engineering Desk</dt><dd>${escapeHtml(MONETIZATION_CONFIG.contactEmail)}</dd><dt>Privacy &amp; Legal Compliance Desk</dt><dd>${escapeHtml(MONETIZATION_CONFIG.legalEmail)}</dd><dt>Edge Delivery Infrastructure</dt><dd>Cloudflare Pages (Global Anycast Edge)</dd></dl></section></article>${coreNavFooterHtml}`;
 
   const contactEditorialHtml = `<article aria-label="Contact DriveLedger"><section><h2>Direct Editorial, Technical &amp; Legal Mailboxes</h2><p>Have a question regarding our 5-year TCO depreciation formulas, spotted an OEM vehicle specification or OBD-II labor-hour correction, or need GDPR/CCPA data protection assistance? Reach our engineering and compliance desk directly.</p><dl><dt>Editorial &amp; Engineering Desk</dt><dd><a href="mailto:${escapeHtml(MONETIZATION_CONFIG.contactEmail)}">${escapeHtml(MONETIZATION_CONFIG.contactEmail)}</a></dd><dt>Privacy, GDPR &amp; Legal Desk</dt><dd><a href="mailto:${escapeHtml(MONETIZATION_CONFIG.legalEmail)}">${escapeHtml(MONETIZATION_CONFIG.legalEmail)}</a></dd><dt>Official Platform</dt><dd>https://${escapeHtml(MONETIZATION_CONFIG.domain)}</dd></dl></section><section><h2>Supported Inquiry Topics &amp; Response Time SLAs</h2><ul><li><strong>General Feedback &amp; Calculator Inquiries:</strong> Acknowledged and answered within 24 to 48 business hours.</li><li><strong>Vehicle Catalog &amp; OBD-II Spec Corrections:</strong> Cross-checked against OEM workshop manuals and flat-rate time guides within 1 to 3 business days.</li><li><strong>Statutory GDPR / UK GDPR / CCPA Privacy Requests:</strong> Acknowledged within 2 business days and fulfilled within 30 statutory days.</li><li><strong>Commercial &amp; Editorial Transparency Inquiries:</strong> Handled independently of our mathematical calibration team.</li></ul><p>Information sent to DriveLedger is processed strictly to respond to your inquiry. We never sell contact details or subscribe visitors to marketing mailing lists. Review our full <a href="/privacy">Privacy Policy</a> and <a href="/terms">Terms of Service</a>.</p></section></article>${coreNavFooterHtml}`;
 
@@ -758,13 +769,13 @@ export function collectAllSeoRoutes(options = {}) {
       path: '/affiliate-disclosure',
       title: 'FTC Affiliate Disclosure & Editorial Independence | DriveLedger',
       description:
-        'DriveLedger FTC 16 CFR Part 255 compliance, Amazon Associates program disclosure, and algorithmic firewall guarantees.',
+        'DriveLedger FTC 16 CFR Part 255 compliance, commercial partner disclosures, and algorithmic firewall guarantees.',
       canonicalUrl: `${SITE_ORIGIN}/affiliate-disclosure`,
       bodyHtml: buildPrerenderedAppShell({
         routePath: '/affiliate-disclosure',
         title: 'FTC Affiliate Disclosure & Editorial Independence | DriveLedger',
         description:
-          'DriveLedger FTC 16 CFR Part 255 compliance, Amazon Associates program disclosure, and algorithmic firewall guarantees.',
+          'DriveLedger FTC 16 CFR Part 255 compliance, commercial partner disclosures, and algorithmic firewall guarantees.',
         eyebrow: 'Commercial Transparency & FTC Disclosure',
         showSearchSkeleton: false,
         showStatsStrip: false,
@@ -1078,10 +1089,28 @@ export function collectAllSeoRoutes(options = {}) {
       ],
     };
 
-    // /tco/:id
+    // Compute PPI steps once per preset so the consolidated /tco/:id flagship dossier includes them too
+    const ppiSteps = generatePpiChecklist(
+      preset,
+      Math.round((preset.defaultOdometerMiles || 60000) * 1.609344)
+    );
+    const ppiStepsHtml = ppiSteps
+      .slice(0, 8)
+      .map(
+        (step) =>
+          `<li><strong>${escapeHtml(step.title)}</strong> (${escapeHtml(step.riskLabel || 'Inspection Point')} · Leverage: ${escapeHtml(step.estSaving || 'Negotiable')}) — ${escapeHtml(step.focus || '')} ${escapeHtml(step.inspectionMethod || '')}</li>`
+      )
+      .join('');
+    const componentMatrixHtml = buildComponentHealthTableHtml(
+      preset,
+      tel,
+      `${preset.name} Powertrain Component Wear Matrix`
+    );
+
+    // /tco/:id (Consolidated Flagship Vehicle Ownership & Reliability Dossier)
     const tcoTitle = `${preset.name} 5-Year True Cost to Own & Depreciation | DriveLedger`;
     const tcoDesc = `${preset.name} (${preset.engineCode}) 5-year True Cost to Own is projected at $${tel.total5YrTcoUsd.toLocaleString()} ($${tel.monthlyTcoUsd}/mo or $${tel.costPerMileUsd}/mi), including $${tel.depreciation5YrUsd.toLocaleString()} non-linear depreciation and maintenance reserves.`;
-    const tcoBreakdownHtml = `<article aria-label="${escapeHtml(preset.name)} 5-Year TCO Breakdown"><h2>${escapeHtml(preset.name)} 5-Year Ownership Cost Breakdown</h2><p>Equipped with the ${escapeHtml(preset.engineCode)} ${escapeHtml(preset.fuelType)} powertrain (${preset.powerHp} HP, ${escapeHtml(preset.transmissionLabel || preset.transmission || 'automatic')}), the ${escapeHtml(preset.name)} carries a benchmark purchase baseline of $${Number(preset.purchasePriceUsd || 0).toLocaleString()}. Over five years at ${Number(preset.annualDistanceMiles || 12000).toLocaleString()} miles per year, net economic ownership expenditure totals <strong>$${tel.total5YrTcoUsd.toLocaleString()}</strong> ($${tel.monthlyTcoUsd}/month or $${tel.costPerMileUsd}/mile), retaining an estimated 5-year resale value of $${tel.resaleValueUsd.toLocaleString()}.</p><table><thead><tr><th>Cost Category (5-Year Horizon)</th><th>Projected Amount (USD)</th></tr></thead><tbody><tr><td>Baseline Acquisition Price</td><td>$${Number(preset.purchasePriceUsd || 0).toLocaleString()}</td></tr><tr><td>5-Year Non-Linear Depreciation Loss</td><td>$${tel.depreciation5YrUsd.toLocaleString()}</td></tr><tr><td>Projected 5-Year ${preset.isEv ? 'Electricity Charging' : 'Fuel'} Spend</td><td>$${tel.totalFuelUsd.toLocaleString()}</td></tr><tr><td>5-Year Motor Insurance Estimate</td><td>$${tel.totalInsuranceUsd.toLocaleString()}</td></tr><tr><td>5-Year Scheduled Maintenance &amp; Wear Reserve</td><td>$${tel.totalMaintenanceUsd.toLocaleString()}</td></tr><tr><td>5-Year Financing Interest (20% Down, 6.2% APR)</td><td>$${tel.totalInterestUsd.toLocaleString()}</td></tr><tr><td><strong>Total 5-Year Economic Cost to Own</strong></td><td><strong>$${tel.total5YrTcoUsd.toLocaleString()} ($${tel.monthlyTcoUsd}/mo)</strong></td></tr></tbody></table><p><strong>Key Mechanical Watchpoint:</strong> ${escapeHtml(preset.criticalDefectTag || 'Scheduled Maintenance')} — ${escapeHtml(preset.knownRiskNotes || 'Follow preventative oil and transmission fluid intervals to maximize residual value.')}</p></article>${knownIssuesHtml}${vehicleNavHtml}`;
+    const tcoBreakdownHtml = `<article aria-label="${escapeHtml(preset.name)} 5-Year TCO Breakdown"><h2>${escapeHtml(preset.name)} 5-Year Ownership Cost Breakdown</h2><p>Equipped with the ${escapeHtml(preset.engineCode)} ${escapeHtml(preset.fuelType)} powertrain (${preset.powerHp} HP, ${escapeHtml(preset.transmissionLabel || preset.transmission || 'automatic')}), the ${escapeHtml(preset.name)} carries a benchmark purchase baseline of $${Number(preset.purchasePriceUsd || 0).toLocaleString()}. Over five years at ${Number(preset.annualDistanceMiles || 12000).toLocaleString()} miles per year, net economic ownership expenditure totals <strong>$${tel.total5YrTcoUsd.toLocaleString()}</strong> ($${tel.monthlyTcoUsd}/month or $${tel.costPerMileUsd}/mile), retaining an estimated 5-year resale value of $${tel.resaleValueUsd.toLocaleString()}.</p><table><thead><tr><th>Cost Category (5-Year Horizon)</th><th>Projected Amount (USD)</th></tr></thead><tbody><tr><td>Baseline Acquisition Price</td><td>$${Number(preset.purchasePriceUsd || 0).toLocaleString()}</td></tr><tr><td>5-Year Non-Linear Depreciation Loss</td><td>$${tel.depreciation5YrUsd.toLocaleString()}</td></tr><tr><td>Projected 5-Year ${preset.isEv ? 'Electricity Charging' : 'Fuel'} Spend</td><td>$${tel.totalFuelUsd.toLocaleString()}</td></tr><tr><td>5-Year Motor Insurance Estimate</td><td>$${tel.totalInsuranceUsd.toLocaleString()}</td></tr><tr><td>5-Year Scheduled Maintenance &amp; Wear Reserve</td><td>$${tel.totalMaintenanceUsd.toLocaleString()}</td></tr><tr><td>5-Year Financing Interest (20% Down, 6.2% APR)</td><td>$${tel.totalInterestUsd.toLocaleString()}</td></tr><tr><td><strong>Total 5-Year Economic Cost to Own</strong></td><td><strong>$${tel.total5YrTcoUsd.toLocaleString()} ($${tel.monthlyTcoUsd}/mo)</strong></td></tr></tbody></table><p><strong>Key Mechanical Watchpoint:</strong> ${escapeHtml(preset.criticalDefectTag || 'Scheduled Maintenance')} — ${escapeHtml(preset.knownRiskNotes || 'Follow preventative oil and transmission fluid intervals to maximize residual value.')}</p></article>${componentMatrixHtml}${knownIssuesHtml}<section aria-label="${escapeHtml(preset.name)} Pre-Purchase Inspection Highlights"><h2>Used Buyer Pre-Purchase Inspection Focus for ${escapeHtml(preset.name)}</h2><ol>${ppiStepsHtml}</ol></section>${vehicleNavHtml}`;
     addRoute({
       path: `/tco/${preset.id}`,
       title: tcoTitle,
@@ -1100,11 +1129,7 @@ export function collectAllSeoRoutes(options = {}) {
     // /risk-matrix/:id
     const riskTitle = `${preset.name} Reliability Score & Maintenance Risk Matrix | DriveLedger`;
     const riskDesc = `${preset.name} achieves a ${tel.reliabilityScore}/100 Engineering Reliability Score at ${tel.odometerMiles.toLocaleString()} miles. Inspect critical wear horizons, thermodynamic urban duty penalties, and known defects (${preset.criticalDefectTag || 'Powertrain Telemetry'}).`;
-    const riskBodyHtml = `${buildComponentHealthTableHtml(
-      preset,
-      tel,
-      `${preset.name} Powertrain Component Wear Matrix`
-    )}${knownIssuesHtml}${vehicleNavHtml}`;
+    const riskBodyHtml = `${componentMatrixHtml}${knownIssuesHtml}${vehicleNavHtml}`;
     addRoute({
       path: `/risk-matrix/${preset.id}`,
       title: riskTitle,
@@ -1123,17 +1148,6 @@ export function collectAllSeoRoutes(options = {}) {
     // /checklist/:id
     const ppiTitle = `Pre-Purchase Inspection Checklist (PPI) – ${preset.name} | DriveLedger`;
     const ppiDesc = `On-site used car inspection checklist for ${preset.name} (${preset.engineCode}): critical known flaws, engine bay and chassis inspection, OBD-II diagnostics, and printable PDF report.`;
-    const ppiSteps = generatePpiChecklist(
-      preset,
-      Math.round((preset.defaultOdometerMiles || 60000) * 1.609344)
-    );
-    const ppiStepsHtml = ppiSteps
-      .slice(0, 8)
-      .map(
-        (step) =>
-          `<li><strong>${escapeHtml(step.title)}</strong> (${escapeHtml(step.riskLabel || 'Inspection Point')} · Leverage: ${escapeHtml(step.estSaving || 'Negotiable')}) — ${escapeHtml(step.focus || '')} ${escapeHtml(step.inspectionMethod || '')}</li>`
-      )
-      .join('');
     const ppiBodyHtml = `<article aria-label="${escapeHtml(preset.name)} Pre-Purchase Inspection Checklist"><h2>On-Site Pre-Purchase Inspection Protocol for ${escapeHtml(preset.name)} (${escapeHtml(preset.engineCode)})</h2><p>Before buying a used ${escapeHtml(preset.name)}, perform this cold-start physical and OBD-II inspection sequence. Verify service invoices against each model-specific risk item below and deduct unaddressed maintenance items from your offer.</p><ol>${ppiStepsHtml}</ol></article>${knownIssuesHtml}${vehicleNavHtml}`;
     addRoute({
       path: `/checklist/${preset.id}`,
@@ -1432,7 +1446,7 @@ export async function prerenderSeoRoutes(options = {}) {
         'Real 5-year ownership costs, upcoming maintenance, and fair repair pricing in seconds.',
       showSearchSkeleton: true,
       showStatsStrip: true,
-      belowFoldHtml: `${rootEditorialOverview}<nav aria-label="Primary Calculators"><h2>Primary Platform Tools &amp; Resources</h2><ul><li><a href="/tco">5-Year True Cost to Own Calculator</a></li><li><a href="/risk-matrix">Powertrain Maintenance Risk Matrix</a></li><li><a href="/obd-estimator">OBD-II Repair Cost Estimator</a></li><li><a href="/compare">Side-by-Side Vehicle Comparator</a></li><li><a href="/checklist">Pre-Purchase Inspection Checklist</a></li><li><a href="/vehicles">All ${BRAND_DIRECTORY.length} Brands &amp; ${VEHICLE_PRESETS.length} Vehicles Directory</a></li><li><a href="/guides">Buyer Guides &amp; Technical Insights</a></li><li><a href="/methodology">Engineering Methodology</a></li><li><a href="/reviews">Verified Workshop Quote Benchmarks</a></li><li><a href="/about">About DriveLedger</a></li><li><a href="/contact">Contact</a></li></ul></nav><nav aria-label="Automotive Brand Hubs"><h2>Browse All ${BRAND_DIRECTORY.length} Manufacturers</h2><ul>${rootBrandLinks}</ul></nav><section aria-label="Buyer Guides"><h2>Technical Buyer Guides</h2><ul>${rootGuideLinks}</ul></section><nav aria-label="All Benchmarked Vehicles"><h2>All ${VEHICLE_PRESETS.length} Benchmarked Vehicle Models</h2><ul>${rootVehicleLinks}</ul></nav><nav aria-label="Legal and Compliance"><h2>Legal &amp; Compliance</h2><ul><li><a href="/privacy">Privacy Policy</a></li><li><a href="/terms">Terms of Service</a></li><li><a href="/cookies">Cookie Policy</a></li><li><a href="/disclaimer">Liability Disclaimer</a></li><li><a href="/affiliate-disclosure">Affiliate Disclosure</a></li><li><a href="/do-not-sell">Do Not Sell or Share My Personal Information</a></li></ul></nav>`,
+      belowFoldHtml: `${rootEditorialOverview}<nav aria-label="Primary Calculators"><h2>Primary Platform Tools &amp; Resources</h2><ul><li><a href="/tco">5-Year True Cost to Own Calculator</a></li><li><a href="/risk-matrix">Powertrain Maintenance Risk Matrix</a></li><li><a href="/obd-estimator">OBD-II Repair Cost Estimator</a></li><li><a href="/compare">Side-by-Side Vehicle Comparator</a></li><li><a href="/checklist">Pre-Purchase Inspection Checklist</a></li><li><a href="/vehicles">All ${BRAND_DIRECTORY.length} Brands &amp; ${VEHICLE_PRESETS.length} Vehicles Directory</a></li><li><a href="/guides">Buyer Guides &amp; Technical Insights</a></li><li><a href="/methodology">Engineering Methodology</a></li><li><a href="/about">About DriveLedger</a></li><li><a href="/contact">Contact</a></li></ul></nav><nav aria-label="Automotive Brand Hubs"><h2>Browse All ${BRAND_DIRECTORY.length} Manufacturers</h2><ul>${rootBrandLinks}</ul></nav><section aria-label="Buyer Guides"><h2>Technical Buyer Guides</h2><ul>${rootGuideLinks}</ul></section><nav aria-label="All Benchmarked Vehicles"><h2>All ${VEHICLE_PRESETS.length} Benchmarked Vehicle Models</h2><ul>${rootVehicleLinks}</ul></nav><nav aria-label="Legal and Compliance"><h2>Legal &amp; Compliance</h2><ul><li><a href="/privacy">Privacy Policy</a></li><li><a href="/terms">Terms of Service</a></li><li><a href="/cookies">Cookie Policy</a></li><li><a href="/disclaimer">Liability Disclaimer</a></li><li><a href="/affiliate-disclosure">Affiliate Disclosure</a></li><li><a href="/do-not-sell">Do Not Sell or Share My Personal Information</a></li></ul></nav>`,
     }),
   });
   fs.writeFileSync(templatePath, rootHtml, 'utf8');

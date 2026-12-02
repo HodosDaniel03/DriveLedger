@@ -1,10 +1,37 @@
 /**
  * DriveLedger Editorial Guides & Buyer Intelligence Dataset
- * 10 In-Depth Technical Automotive Guides (each 800 - 1,200 words)
- * Featuring comparison/data tables, actionable checklists, and FAQ accordions.
+ * 22 In-Depth Technical Automotive & Financial Buyer Guides
+ * Featuring comparison/data tables, actionable checklists, FAQ accordions,
+ * and dynamically computed truthful word counts & reading times.
  */
 
-export const GUIDES_DATA = [
+import { GUIDES_POWERTRAIN_DATA } from './guidesPowertrainData.js';
+import { GUIDES_DIAGNOSTICS_OWNERSHIP_DATA } from './guidesDiagnosticsOwnershipData.js';
+
+export function computeGuideWordCount(guide) {
+  let totalText = `${guide.title || ''} ${guide.summary || ''} `;
+  for (const t of guide.keyTakeaways || []) totalText += `${t} `;
+  for (const s of guide.sections || []) totalText += `${s.heading || ''} ${s.content || ''} `;
+  if (guide.table) {
+    totalText += `${guide.table.title || ''} ${guide.table.description || ''} `;
+    for (const h of guide.table.headers || []) totalText += `${h} `;
+    for (const row of guide.table.rows || []) {
+      for (const cell of row) totalText += `${cell} `;
+    }
+  }
+  if (guide.checklist) {
+    totalText += `${guide.checklist.title || ''} ${guide.checklist.description || ''} `;
+    for (const item of guide.checklist.items || []) {
+      totalText += typeof item === 'string' ? `${item} ` : `${item.label || ''} ${item.detail || ''} `;
+    }
+  }
+  for (const f of guide.faqs || []) {
+    totalText += `${f.question || f.q || ''} ${f.answer || f.a || ''} `;
+  }
+  return totalText.trim().split(/\s+/).filter(Boolean).length;
+}
+
+const CORE_GUIDES_DATA = [
   {
     "slug": "how-to-spot-odometer-rollback",
     "title": "How to Spot Odometer Rollback & Mileage Fraud Before Buying a Used Car",
@@ -1182,6 +1209,20 @@ export const GUIDES_DATA = [
     "wordCount": 1030
   }
 ];
+
+export const GUIDES_DATA = [
+  ...CORE_GUIDES_DATA,
+  ...GUIDES_POWERTRAIN_DATA,
+  ...GUIDES_DIAGNOSTICS_OWNERSHIP_DATA,
+].map((guide) => {
+  const exactWords = computeGuideWordCount(guide);
+  const readMins = Math.max(5, Math.round(exactWords / 185));
+  return {
+    ...guide,
+    wordCount: exactWords,
+    readingTime: `${readMins} min read`,
+  };
+});
 
 export const EXTENDED_FIELD_GUIDES_DATA = GUIDES_DATA.slice(6);
 export const ALL_GUIDES_DATA = GUIDES_DATA;
