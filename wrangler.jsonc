@@ -35,6 +35,13 @@
       "0 7 * * *"
     ]
   },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "driveledger-db",
+      "database_id": "5437893e-5f1b-4a10-a5c0-55f5d92141d0"
+    }
+  ],
   "observability": {
     "enabled": true,
     "traces": {
