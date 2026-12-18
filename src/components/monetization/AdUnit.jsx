@@ -3,6 +3,7 @@ import { ArrowRight, ShieldCheck } from 'lucide-react';
 import {
   MONETIZATION_CONFIG,
   buildAffiliateUrl,
+  isPartnerSlotEnabled,
   FTC_PROXIMATE_DISCLOSURE,
 } from '../../config/monetizationConfig';
 import { useUnits } from '../../context/UnitContext';
@@ -43,7 +44,8 @@ export function AdUnit({
   const adsenseEnabled = Boolean(MONETIZATION_CONFIG.adsenseEnabled);
   const publisherId = MONETIZATION_CONFIG.publisherId;
   const resolvedSlotId = resolveAdSenseSlotId(slotId, variant);
-  const fallbackPartnerLink = buildAffiliateUrl(partnerKey, {
+  const effectivePartnerKey = isPartnerSlotEnabled(partnerKey) ? partnerKey : 'vinCheck';
+  const fallbackPartnerLink = buildAffiliateUrl(effectivePartnerKey, {
     contextLabel,
     variant,
     region: units?.region || 'US',

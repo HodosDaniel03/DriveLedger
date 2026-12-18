@@ -2,10 +2,11 @@ import React, { useState, useEffect, useCallback, useRef, Suspense, lazy } from 
 import { useSearchParams, useLocation, useNavigate } from 'react-router-dom';
 import { ThemeProvider } from './context/ThemeContext';
 import { UnitProvider, useUnits } from './context/UnitContext';
-import { GarageProvider } from './context/GarageContext';
+import { GarageProvider, useGarage, resolveVehiclePreset } from './context/GarageContext';
 import Navbar, { WORKSPACE_TABS } from './components/layout/Navbar';
 import Footer from './components/layout/Footer';
 import ScrollToTop from './components/common/ScrollToTop';
+import CommandPaletteDialog from './components/common/CommandPaletteDialog';
 import HomePage from './pages/HomePage';
 import DynamicSeoHead from './components/seo/DynamicSeoHead';
 import LegalModal from './components/legal/LegalModal';
@@ -23,6 +24,11 @@ import {
   isObdCompatibleWithVehicle,
 } from './data/seoMatrixData';
 import { parseBrandHubPath, getBrandBySlug } from './data/brandDirectory';
+import {
+  stripRegionPrefix,
+  buildRegionalPath,
+  isGlobalNonRegionalPath,
+} from './data/regionalMarkets';
 
 // Eagerly import primary calculators & editorial pages so crawlers and reviewers never hit a Suspense loading flash
 import TcoCalculator from './components/calculators/TcoCalculator';
@@ -31,6 +37,10 @@ import ObdEstimator from './components/calculators/ObdEstimator';
 import TechnicalMethodologyGuide from './components/seo/TechnicalMethodologyGuide';
 import VehicleComparator from './components/calculators/VehicleComparator';
 import PreInspectionChecklist from './components/home/PreInspectionChecklist';
+import SmartBuyerToolsHub from './components/calculators/SmartBuyerToolsHub';
+import CarFinderQuiz from './components/calculators/CarFinderQuiz';
+import PublicSellerDossierPage from './pages/PublicSellerDossierPage';
+import ViralContentStudioPage from './pages/ViralContentStudioPage';
 import AboutPage from './pages/AboutPage';
 import ContactPage from './pages/ContactPage';
 import GuidesPage from './pages/GuidesPage';
@@ -49,6 +59,13 @@ const PATH_TO_TAB = {
   '/obd-estimator': 'obd',
   '/compare': 'compare',
   '/checklist': 'checklist',
+  '/car-finder': 'finder',
+  '/quote-checker': 'quote',
+  '/budget-matcher': 'budget',
+  '/deal-analyzer': 'deal',
+  '/vin-lookup': 'vin',
+  '/service-log': 'servicelog',
+  '/studio': 'studio',
   '/vehicles': 'vehicles',
   '/methodology': 'methodology',
   '/reviews': 'methodology',
@@ -65,6 +82,14 @@ const TAB_TO_PATH = {
   obd: '/obd-estimator',
   compare: '/compare',
   checklist: '/checklist',
+  finder: '/car-finder',
+  quote: '/quote-checker',
+  budget: '/budget-matcher',
+  deal: '/deal-analyzer',
+  vin: '/vin-lookup',
+  servicelog: '/service-log',
+  studio: '/studio',
+  dossier: '/dossier',
   vehicles: '/vehicles',
   methodology: '/methodology',
   reviews: '/methodology',
@@ -81,6 +106,14 @@ const VALID_TABS = [
   'obd',
   'compare',
   'checklist',
+  'finder',
+  'quote',
+  'budget',
+  'deal',
+  'vin',
+  'servicelog',
+  'studio',
+  'dossier',
   'vehicles',
   'methodology',
   'reviews',
@@ -90,8 +123,22 @@ const VALID_TABS = [
   'contact',
 ];
 
+const SMART_TOOL_TABS = ['quote', 'budget', 'deal', 'vin', 'servicelog'];
+
 const HYBRID_OBD_REGEX = /^\/obd\/([^/]+)\/([^/]+)\/?$/i;
 const GUIDE_PATH_REGEX = /^\/guides(?:\/([a-z0-9-]+))?\/?$/i;
+const SELLER_DOSSIER_PATH_REGEX = /^\/dossier\/([a-zA-Z0-9_-]+)\/?$/;
+
+function parseSellerDossierPath(pathname) {
+  if (!pathname || typeof pathname !== 'string') return null;
+  const { barePath } = stripRegionPrefix(pathname);
+  const match = barePath.match(SELLER_DOSSIER_PATH_REGEX);
+  if (!match) return null;
+  return {
+    tab: 'dossier',
+    slug: match[1],
+  };
+}
 
 function parseGuidePath(pathname) {
   if (!pathname || typeof pathname !== 'string') return null;
@@ -111,15 +158,16 @@ function safeDecodeUriComponent(str) {
   }
 }
 
-function parseHybridObdPath(pathname) {
+function parseHybridObdPath(pathname, customVehicles = []) {
   if (!pathname || typeof pathname !== 'string') return null;
-  const match = pathname.match(HYBRID_OBD_REGEX);
+  const { barePath } = stripRegionPrefix(pathname);
+  const match = barePath.match(HYBRID_OBD_REGEX);
   if (!match) return null;
   const rawPreset = safeDecodeUriComponent(match[1]);
   const rawCodeDecoded = safeDecodeUriComponent(match[2]);
   if (!rawPreset || !rawCodeDecoded) return null;
   const rawCode = rawCodeDecoded.toUpperCase();
-  const matchedPreset = VEHICLE_PRESETS.find((p) => p.id.toLowerCase() === rawPreset.toLowerCase());
+  const matchedPreset = resolveVehiclePreset(rawPreset, customVehicles);
   const matchedCode = OBD_CODES.find((c) => c.code === rawCode);
   const isCompatible =
     matchedPreset && matchedCode ? isObdCompatibleWithVehicle(matchedPreset, matchedCode) : false;
@@ -132,16 +180,16 @@ function parseHybridObdPath(pathname) {
 
 const CLEAN_VEHICLE_PATH_REGEX = /^\/(tco|risk-matrix|checklist)\/([^/]+)\/?$/i;
 
-function parseCleanVehiclePath(pathname) {
+function parseCleanVehiclePath(pathname, customVehicles = []) {
   if (!pathname || typeof pathname !== 'string') return null;
   if (parseRiskMileagePath(pathname)) return null;
-  const match = pathname.match(CLEAN_VEHICLE_PATH_REGEX);
+  const { barePath } = stripRegionPrefix(pathname);
+  const match = barePath.match(CLEAN_VEHICLE_PATH_REGEX);
   if (!match) return null;
   const prefix = match[1].toLowerCase();
   const decodedPreset = safeDecodeUriComponent(match[2]);
   if (!decodedPreset) return null;
-  const rawPreset = decodedPreset.toLowerCase();
-  const matchedPreset = VEHICLE_PRESETS.find((p) => p.id.toLowerCase() === rawPreset);
+  const matchedPreset = resolveVehiclePreset(decodedPreset, customVehicles);
   if (!matchedPreset) return null;
   const tabMap = {
     tco: 'tco',
@@ -154,14 +202,46 @@ function parseCleanVehiclePath(pathname) {
   };
 }
 
-function resolveCompatibleObdCode(presetId, candidateCode) {
+function parseCompareMatchupWithCustom(pathname, customVehicles = []) {
+  const builtIn = parseCompareMatchupPath(pathname);
+  if (builtIn) return builtIn;
+  if (!pathname || typeof pathname !== 'string' || !Array.isArray(customVehicles) || customVehicles.length === 0) {
+    return null;
+  }
+  const { barePath } = stripRegionPrefix(pathname);
+  const match = barePath.match(/^\/compare\/([^/]+)\/?$/i);
+  if (!match) return null;
+  const slug = safeDecodeUriComponent(match[1]);
+  if (!slug) return null;
+  const lowerSlug = slug.toLowerCase();
+  const separator = '-vs-';
+  let idx = lowerSlug.indexOf(separator);
+  while (idx !== -1) {
+    const candidateA = lowerSlug.slice(0, idx);
+    const candidateB = lowerSlug.slice(idx + separator.length);
+    const resolvedA = resolveVehiclePreset(candidateA, customVehicles);
+    const resolvedB = resolveVehiclePreset(candidateB, customVehicles);
+    if (resolvedA && resolvedB && resolvedA.id !== resolvedB.id) {
+      return {
+        tab: 'compare',
+        presetA: resolvedA.id,
+        presetB: resolvedB.id,
+        slug: `${resolvedA.id}-vs-${resolvedB.id}`,
+      };
+    }
+    idx = lowerSlug.indexOf(separator, idx + 1);
+  }
+  return null;
+}
+
+function resolveCompatibleObdCode(presetId, candidateCode, customVehicles = []) {
   const candidateObj = candidateCode
     ? OBD_CODES.find((c) => c.code === String(candidateCode).toUpperCase())
     : null;
   if (!presetId) {
     return candidateObj ? candidateObj.code : 'P0420';
   }
-  const preset = VEHICLE_PRESETS.find((p) => p.id === presetId);
+  const preset = resolveVehiclePreset(presetId, customVehicles);
   if (!preset) {
     return candidateObj ? candidateObj.code : 'P0420';
   }
@@ -177,31 +257,39 @@ function resolveCompatibleObdCode(presetId, candidateCode) {
   return firstCompat ? firstCompat.code : 'P0420';
 }
 
-function isKnownApplicationPath(pathname, searchParams) {
+function isKnownApplicationPath(pathname, searchParams, customVehicles = []) {
   if (!pathname || pathname === '/') return true;
+  const { hasExplicitRegion, barePath } = stripRegionPrefix(pathname);
+  if (hasExplicitRegion && isGlobalNonRegionalPath(barePath)) {
+    return false;
+  }
   const qTab = searchParams?.get?.('tab');
   if (qTab && VALID_TABS.includes(qTab)) return true;
-  const cleanPath =
-    pathname.length > 1 && pathname.endsWith('/') ? pathname.slice(0, -1) : pathname;
-  if (PATH_TO_TAB[cleanPath] || PATH_TO_TAB[pathname]) return true;
-  if (resolveLegalPolicyKey(pathname)) return true;
-  const hybrid = parseHybridObdPath(pathname);
+  if (barePath === '/' || PATH_TO_TAB[barePath]) return true;
+  if (!hasExplicitRegion && resolveLegalPolicyKey(barePath)) return true;
+  const hybrid = parseHybridObdPath(barePath, customVehicles);
   if (hybrid && hybrid.preset && hybrid.code) return true;
-  if (parseCompareMatchupPath(pathname)) return true;
-  if (parseRiskMileagePath(pathname)) return true;
-  if (parseCleanVehiclePath(pathname)) return true;
+  if (parseCompareMatchupWithCustom(barePath, customVehicles)) return true;
+  if (parseRiskMileagePath(barePath)) return true;
+  if (parseCleanVehiclePath(barePath, customVehicles)) return true;
+  if (parseSellerDossierPath(barePath)) return true;
   if (parseBrandHubPath(pathname)) return true;
-  const guideMatch = parseGuidePath(pathname);
-  if (guideMatch) {
-    if (!guideMatch.slug) return true;
-    return GUIDES_DATA.some((g) => g.slug === guideMatch.slug);
+  if (!hasExplicitRegion) {
+    const guideMatch = parseGuidePath(barePath);
+    if (guideMatch) {
+      if (!guideMatch.slug) return true;
+      return GUIDES_DATA.some((g) => g.slug === guideMatch.slug);
+    }
   }
   return false;
 }
 
-function findExplicitPresetFromLocation(params, pathname) {
+function findExplicitPresetFromLocation(params, pathname, customVehicles = []) {
   const qPreset = params.get('preset') || params.get('presetA');
-  if (qPreset && VEHICLE_PRESETS.some((p) => p.id === qPreset)) return qPreset;
+  if (qPreset) {
+    const resolved = resolveVehiclePreset(qPreset, customVehicles);
+    if (resolved) return resolved.id;
+  }
   const qEngine = params.get('engine');
   if (qEngine) {
     const match = VEHICLE_PRESETS.find(
@@ -209,21 +297,21 @@ function findExplicitPresetFromLocation(params, pathname) {
     );
     if (match) return match.id;
   }
-  const hybrid = parseHybridObdPath(pathname);
+  const hybrid = parseHybridObdPath(pathname, customVehicles);
   if (hybrid?.preset) return hybrid.preset;
-  const matchup = parseCompareMatchupPath(pathname);
+  const matchup = parseCompareMatchupWithCustom(pathname, customVehicles);
   if (matchup?.presetA) return matchup.presetA;
   const riskMileage = parseRiskMileagePath(pathname);
   if (riskMileage?.preset) return riskMileage.preset;
-  const cleanVehicle = parseCleanVehiclePath(pathname);
+  const cleanVehicle = parseCleanVehiclePath(pathname, customVehicles);
   if (cleanVehicle?.preset) return cleanVehicle.preset;
   return null;
 }
 
-function findExplicitObdCodeFromLocation(params, pathname) {
+function findExplicitObdCodeFromLocation(params, pathname, customVehicles = []) {
   const qCode = params.get('code')?.toUpperCase();
   if (qCode && OBD_CODES.some((c) => c.code === qCode)) return qCode;
-  const hybrid = parseHybridObdPath(pathname);
+  const hybrid = parseHybridObdPath(pathname, customVehicles);
   if (hybrid?.code) return hybrid.code;
   return null;
 }
@@ -233,8 +321,20 @@ function DriveLedgerWorkspace() {
   const location = useLocation();
   const navigate = useNavigate();
   const { region, setRegion } = useUnits();
+  const garage = useGarage();
+  const customVehicles = Array.isArray(garage?.customVehicles) ? garage.customVehicles : [];
+  const customVehiclesRef = useRef(customVehicles);
+  customVehiclesRef.current = customVehicles;
   const regionRef = useRef(region);
   regionRef.current = region;
+
+  const resolveValidPresetId = useCallback((id) => {
+    if (!id || typeof id !== 'string') return null;
+    const resolved = resolveVehiclePreset(id, customVehiclesRef.current);
+    if (resolved) return resolved.id;
+    if (/^custom-[a-z0-9-]+$/i.test(id)) return id;
+    return null;
+  }, []);
 
   // Derive initial tab from URL query param, programmatic SEO paths, or pathname
   const resolveInitialTab = () => {
@@ -244,30 +344,38 @@ function DriveLedgerWorkspace() {
     }
     const guideMatch = parseGuidePath(location.pathname);
     if (guideMatch) return 'guides';
-    const hybrid = parseHybridObdPath(location.pathname);
+    const dossierMatch = parseSellerDossierPath(location.pathname);
+    if (dossierMatch) return 'dossier';
+    const hybrid = parseHybridObdPath(location.pathname, customVehicles);
     if (hybrid) return 'obd';
-    const matchup = parseCompareMatchupPath(location.pathname);
+    const matchup = parseCompareMatchupWithCustom(location.pathname, customVehicles);
     if (matchup) return 'compare';
     const riskMileage = parseRiskMileagePath(location.pathname);
     if (riskMileage) return 'risk';
-    const cleanVehicle = parseCleanVehiclePath(location.pathname);
+    const cleanVehicle = parseCleanVehiclePath(location.pathname, customVehicles);
     if (cleanVehicle) return cleanVehicle.tab;
     const brandMatch = parseBrandHubPath(location.pathname);
     if (brandMatch) return 'vehicles';
-    const cleanPath =
-      location.pathname && location.pathname.length > 1 && location.pathname.endsWith('/')
-        ? location.pathname.slice(0, -1)
-        : location.pathname;
-    return PATH_TO_TAB[cleanPath] || PATH_TO_TAB[location.pathname] || 'overview';
+    const { barePath } = stripRegionPrefix(location.pathname);
+    return PATH_TO_TAB[barePath] || 'overview';
   };
 
-  const initialExplicitPreset = findExplicitPresetFromLocation(searchParams, location.pathname);
-  const initialExplicitCode = findExplicitObdCodeFromLocation(searchParams, location.pathname);
+  const initialExplicitPreset = findExplicitPresetFromLocation(
+    searchParams,
+    location.pathname,
+    customVehicles
+  );
+  const initialExplicitCode = findExplicitObdCodeFromLocation(
+    searchParams,
+    location.pathname,
+    customVehicles
+  );
 
   const resolveInitialSecondaryPreset = () => {
     const qPresetB = searchParams.get('presetB');
-    if (qPresetB && VEHICLE_PRESETS.some((p) => p.id === qPresetB)) return qPresetB;
-    const matchup = parseCompareMatchupPath(location.pathname);
+    const resolvedB = qPresetB ? resolveVehiclePreset(qPresetB, customVehicles) : null;
+    if (resolvedB) return resolvedB.id;
+    const matchup = parseCompareMatchupWithCustom(location.pathname, customVehicles);
     if (matchup?.presetB) return matchup.presetB;
     return null;
   };
@@ -291,8 +399,9 @@ function DriveLedgerWorkspace() {
   };
 
   const [activeTab, setActiveTabState] = useState(resolveInitialTab);
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [isNotFoundRoute, setIsNotFoundRoute] = useState(
-    () => !isKnownApplicationPath(location.pathname, searchParams)
+    () => !isKnownApplicationPath(location.pathname, searchParams, customVehicles)
   );
   const [hasSelectedObdCode, setHasSelectedObdCode] = useState(Boolean(initialExplicitCode));
   const [selectedPresetId, setSelectedPresetIdState] = useState(
@@ -302,7 +411,7 @@ function DriveLedgerWorkspace() {
   const [secondaryPresetId, setSecondaryPresetIdState] = useState(resolveInitialSecondaryPreset);
   const [riskOdometerOverride, setRiskOdometerOverride] = useState(resolveInitialRiskOdometer);
   const [selectedObdCode, setSelectedObdCodeState] = useState(() =>
-    initialExplicitCode || resolveCompatibleObdCode(initialExplicitPreset, null)
+    initialExplicitCode || resolveCompatibleObdCode(initialExplicitPreset, null, customVehicles)
   );
   const selectedPresetIdRef = useRef(selectedPresetId);
   selectedPresetIdRef.current = selectedPresetId;
@@ -314,6 +423,7 @@ function DriveLedgerWorkspace() {
   hasSelectedObdCodeRef.current = hasSelectedObdCode;
   const [activeGuideSlug, setActiveGuideSlug] = useState(() => parseGuidePath(location.pathname)?.slug || null);
   const [activeBrandSlug, setActiveBrandSlug] = useState(() => parseBrandHubPath(location.pathname)?.brandSlug || null);
+  const [activeDossierSlug, setActiveDossierSlug] = useState(() => parseSellerDossierPath(location.pathname)?.slug || null);
   const [activeLegalModal, setActiveLegalModal] = useState(resolveInitialLegalModal);
 
   // Restore ?reg=US|UK|EU query parameter from shared links
@@ -324,8 +434,34 @@ function DriveLedgerWorkspace() {
     }
   }, [searchParams, setRegion]);
 
+  // Global Cmd+K / Ctrl+K shortcut for CommandPaletteDialog
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') {
+      return undefined;
+    }
+    const handleGlobalKeyDown = (e) => {
+      if ((e.metaKey || e.ctrlKey) && typeof e.key === 'string' && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCommandPaletteOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', handleGlobalKeyDown);
+    return () => {
+      if (typeof window.removeEventListener === 'function') {
+        window.removeEventListener('keydown', handleGlobalKeyDown);
+      }
+    };
+  }, []);
+
   // Keep URL query parameters synchronized for programmatic SEO & deep-link sharing
   // without polluting URLs when no vehicle or OBD code has been selected.
+  useEffect(() => {
+    const parsed = stripRegionPrefix(location.pathname);
+    if (parsed.hasExplicitRegion && parsed.region && parsed.region !== regionRef.current) {
+      setRegion(parsed.region);
+    }
+  }, [location.pathname, setRegion]);
+
   const syncUrlParams = useCallback(
     (
       nextTab,
@@ -335,8 +471,27 @@ function DriveLedgerWorkspace() {
       explicitPreset = hasSelectedVehicle,
       explicitCode = hasSelectedObdCode
     ) => {
+      const activePathInfo = stripRegionPrefix(
+        typeof window !== 'undefined' ? window.location?.pathname || location.pathname : location.pathname
+      );
+      const prefixIfRegional = (bareTarget) =>
+        activePathInfo.hasExplicitRegion && activePathInfo.region
+          ? buildRegionalPath(bareTarget, activePathInfo.region)
+          : bareTarget;
+
       if (nextTab === 'compare' && nextPreset && nextSecondaryPreset && nextSecondaryPreset !== nextPreset) {
-        navigate(`/compare/${nextPreset}-vs-${nextSecondaryPreset}`, { replace: true });
+        const bothBuiltIn =
+          VEHICLE_PRESETS.some((p) => p.id === nextPreset) &&
+          VEHICLE_PRESETS.some((p) => p.id === nextSecondaryPreset);
+        if (bothBuiltIn) {
+          navigate(prefixIfRegional(`/compare/${nextPreset}-vs-${nextSecondaryPreset}`), { replace: true });
+        } else {
+          const params = new URLSearchParams();
+          params.set('tab', 'compare');
+          params.set('preset', nextPreset);
+          params.set('presetB', nextSecondaryPreset);
+          navigate(`${prefixIfRegional('/compare')}?${params.toString()}`, { replace: true });
+        }
         return;
       }
       if (['about', 'contact', 'methodology', 'reviews'].includes(nextTab)) {
@@ -344,7 +499,7 @@ function DriveLedgerWorkspace() {
         return;
       }
       if (nextTab === 'vehicles') {
-        navigate('/vehicles', { replace: true });
+        navigate(prefixIfRegional('/vehicles'), { replace: true });
         return;
       }
       if (nextTab === 'guides') {
@@ -352,7 +507,7 @@ function DriveLedgerWorkspace() {
         return;
       }
       if (nextTab === 'overview' && (!explicitPreset || !nextPreset)) {
-        navigate('/', { replace: true });
+        navigate(prefixIfRegional('/'), { replace: true });
         return;
       }
       const includeCode = nextTab === 'obd' && Boolean(explicitCode) && Boolean(nextCode);
@@ -362,14 +517,14 @@ function DriveLedgerWorkspace() {
         includeCode &&
         nextPreset &&
         typeof window !== 'undefined' &&
-        /^\/obd\//i.test(window.location?.pathname || '')
+        /^\/(?:(?:us|uk|eu)\/)?obd\//i.test(window.location?.pathname || '')
       ) {
-        navigate(`/obd/${nextPreset}/${String(nextCode).toLowerCase()}`, { replace: true });
+        navigate(prefixIfRegional(`/obd/${nextPreset}/${String(nextCode).toLowerCase()}`), { replace: true });
         return;
       }
       const targetPath = TAB_TO_PATH[nextTab] || '/tco';
       if ((!explicitPreset || !nextPreset) && !includeCode) {
-        navigate(targetPath, { replace: true });
+        navigate(prefixIfRegional(targetPath), { replace: true });
         return;
       }
       if (
@@ -377,7 +532,7 @@ function DriveLedgerWorkspace() {
         nextPreset &&
         (nextTab === 'tco' || nextTab === 'risk' || nextTab === 'checklist')
       ) {
-        navigate(`${targetPath}/${nextPreset}`, { replace: true });
+        navigate(prefixIfRegional(`${targetPath}/${nextPreset}`), { replace: true });
         return;
       }
       const params = new URLSearchParams();
@@ -388,9 +543,9 @@ function DriveLedgerWorkspace() {
       if (includeCode) {
         params.set('code', nextCode);
       }
-      navigate(`${targetPath}?${params.toString()}`, { replace: true });
+      navigate(`${prefixIfRegional(targetPath)}?${params.toString()}`, { replace: true });
     },
-    [navigate, secondaryPresetId, activeGuideSlug, hasSelectedVehicle, hasSelectedObdCode]
+    [navigate, location.pathname, secondaryPresetId, activeGuideSlug, hasSelectedVehicle, hasSelectedObdCode]
   );
 
   const handleSelectGuide = (slug) => {
@@ -434,11 +589,11 @@ function DriveLedgerWorkspace() {
   const handleSelectPreset = (presetId) => {
     setIsNotFoundRoute(false);
     setActiveLegalModal(null);
-    const validId = presetId && VEHICLE_PRESETS.some((p) => p.id === presetId) ? presetId : null;
+    const validId = resolveValidPresetId(presetId);
     const currentCode = selectedObdCodeRef.current;
     const currentExplicitCode = hasSelectedObdCodeRef.current;
     const compatCode = validId
-      ? resolveCompatibleObdCode(validId, currentCode)
+      ? resolveCompatibleObdCode(validId, currentCode, customVehiclesRef.current)
       : currentExplicitCode
         ? currentCode
         : 'P0420';
@@ -455,7 +610,7 @@ function DriveLedgerWorkspace() {
   const handleSelectSecondaryPreset = (presetBId) => {
     setIsNotFoundRoute(false);
     setActiveLegalModal(null);
-    const validBId = presetBId && VEHICLE_PRESETS.some((p) => p.id === presetBId) ? presetBId : null;
+    const validBId = resolveValidPresetId(presetBId);
     secondaryPresetIdRef.current = validBId;
     setSecondaryPresetIdState(validBId);
     const currentA = selectedPresetIdRef.current;
@@ -482,10 +637,12 @@ function DriveLedgerWorkspace() {
   const handleNavigateToPresetTco = (presetId) => {
     setIsNotFoundRoute(false);
     setActiveLegalModal(null);
-    const explicitId = presetId && VEHICLE_PRESETS.some((p) => p.id === presetId) ? presetId : null;
+    const explicitId = resolveValidPresetId(presetId);
     const targetPreset = explicitId || selectedPresetIdRef.current || null;
     const currentCode = selectedObdCodeRef.current;
-    const compatCode = targetPreset ? resolveCompatibleObdCode(targetPreset, currentCode) : currentCode;
+    const compatCode = targetPreset
+      ? resolveCompatibleObdCode(targetPreset, currentCode, customVehiclesRef.current)
+      : currentCode;
     const nextExplicitPreset = Boolean(targetPreset);
     selectedPresetIdRef.current = targetPreset;
     selectedObdCodeRef.current = compatCode;
@@ -503,7 +660,8 @@ function DriveLedgerWorkspace() {
     setActiveLegalModal(null);
     const explicit = Boolean(code);
     const currentPreset = selectedPresetIdRef.current;
-    const targetCode = code || resolveCompatibleObdCode(currentPreset, selectedObdCodeRef.current);
+    const targetCode =
+      code || resolveCompatibleObdCode(currentPreset, selectedObdCodeRef.current, customVehiclesRef.current);
     const nextExplicitCode = explicit || hasSelectedObdCodeRef.current;
     if (explicit) {
       hasSelectedObdCodeRef.current = true;
@@ -519,12 +677,11 @@ function DriveLedgerWorkspace() {
   const handleNavigateToHybridObd = (presetId, code) => {
     setIsNotFoundRoute(false);
     setActiveLegalModal(null);
-    const targetPreset =
-      presetId && VEHICLE_PRESETS.some((p) => p.id === presetId) ? presetId : selectedPresetIdRef.current;
+    const targetPreset = resolveValidPresetId(presetId) || selectedPresetIdRef.current;
     const normalizedCode = code ? String(code).toUpperCase() : selectedObdCodeRef.current;
     const targetCode = OBD_CODES.some((c) => c.code === normalizedCode)
       ? normalizedCode
-      : resolveCompatibleObdCode(targetPreset, selectedObdCodeRef.current);
+      : resolveCompatibleObdCode(targetPreset, selectedObdCodeRef.current, customVehiclesRef.current);
     hasSelectedObdCodeRef.current = true;
     selectedObdCodeRef.current = targetCode;
     if (!targetPreset) {
@@ -550,10 +707,12 @@ function DriveLedgerWorkspace() {
     setIsNotFoundRoute(false);
     setActiveLegalModal(null);
     const rawId = typeof preset === 'string' ? preset : preset?.id;
-    const explicitId = rawId && VEHICLE_PRESETS.some((p) => p.id === rawId) ? rawId : null;
+    const explicitId = resolveValidPresetId(rawId);
     const pId = explicitId || selectedPresetIdRef.current || null;
     const currentCode = selectedObdCodeRef.current;
-    const compatCode = pId ? resolveCompatibleObdCode(pId, currentCode) : currentCode;
+    const compatCode = pId
+      ? resolveCompatibleObdCode(pId, currentCode, customVehiclesRef.current)
+      : currentCode;
     const nextExplicitPreset = Boolean(pId);
     const mileageSlug = typeof preset === 'object' ? preset?.mileageSlug : null;
     const odoMiles = typeof preset === 'object' ? preset?.defaultOdometerMiles : null;
@@ -577,7 +736,7 @@ function DriveLedgerWorkspace() {
   const handleNavigateToRiskBracket = (presetId, bracketSlug, miles) => {
     setIsNotFoundRoute(false);
     setActiveLegalModal(null);
-    const pId = (presetId && VEHICLE_PRESETS.some((p) => p.id === presetId) ? presetId : null) || selectedPresetIdRef.current;
+    const pId = resolveValidPresetId(presetId) || selectedPresetIdRef.current;
     if (!pId) {
       navigate('/risk-matrix', { replace: false });
       setActiveTabState('risk');
@@ -585,7 +744,7 @@ function DriveLedgerWorkspace() {
       return;
     }
     const currentCode = selectedObdCodeRef.current;
-    const compatCode = resolveCompatibleObdCode(pId, currentCode);
+    const compatCode = resolveCompatibleObdCode(pId, currentCode, customVehiclesRef.current);
     selectedPresetIdRef.current = pId;
     selectedObdCodeRef.current = compatCode;
     setSelectedPresetIdState(pId);
@@ -601,10 +760,12 @@ function DriveLedgerWorkspace() {
   const handleNavigateToChecklist = (presetId) => {
     setIsNotFoundRoute(false);
     setActiveLegalModal(null);
-    const explicitId = presetId && VEHICLE_PRESETS.some((p) => p.id === presetId) ? presetId : null;
+    const explicitId = resolveValidPresetId(presetId);
     const targetPreset = explicitId || selectedPresetIdRef.current || null;
     const currentCode = selectedObdCodeRef.current;
-    const compatCode = targetPreset ? resolveCompatibleObdCode(targetPreset, currentCode) : currentCode;
+    const compatCode = targetPreset
+      ? resolveCompatibleObdCode(targetPreset, currentCode, customVehiclesRef.current)
+      : currentCode;
     const nextExplicitPreset = Boolean(targetPreset);
     selectedPresetIdRef.current = targetPreset;
     selectedObdCodeRef.current = compatCode;
@@ -620,10 +781,12 @@ function DriveLedgerWorkspace() {
   const handleNavigateToCompare = (presetAId, presetBId) => {
     setIsNotFoundRoute(false);
     setActiveLegalModal(null);
-    const pA = presetAId && VEHICLE_PRESETS.some((p) => p.id === presetAId) ? presetAId : selectedPresetIdRef.current;
-    const pB = presetBId && VEHICLE_PRESETS.some((p) => p.id === presetBId) ? presetBId : secondaryPresetIdRef.current;
+    const pA = resolveValidPresetId(presetAId) || selectedPresetIdRef.current;
+    const pB = resolveValidPresetId(presetBId) || secondaryPresetIdRef.current;
     const currentCode = selectedObdCodeRef.current;
-    const compatCode = pA ? resolveCompatibleObdCode(pA, currentCode) : currentCode;
+    const compatCode = pA
+      ? resolveCompatibleObdCode(pA, currentCode, customVehiclesRef.current)
+      : currentCode;
     if (pA) {
       selectedPresetIdRef.current = pA;
       selectedObdCodeRef.current = compatCode;
@@ -635,7 +798,18 @@ function DriveLedgerWorkspace() {
     if (pA && pB && pB !== pA) {
       secondaryPresetIdRef.current = pB;
       setSecondaryPresetIdState(pB);
-      navigate(`/compare/${pA}-vs-${pB}`, { replace: false });
+      const bothBuiltIn =
+        VEHICLE_PRESETS.some((p) => p.id === pA) &&
+        VEHICLE_PRESETS.some((p) => p.id === pB);
+      if (bothBuiltIn) {
+        navigate(`/compare/${pA}-vs-${pB}`, { replace: false });
+      } else {
+        const params = new URLSearchParams();
+        params.set('tab', 'compare');
+        params.set('preset', pA);
+        params.set('presetB', pB);
+        navigate(`/compare?${params.toString()}`, { replace: false });
+      }
     } else {
       if (pA && pB === pA) {
         secondaryPresetIdRef.current = null;
@@ -681,12 +855,13 @@ function DriveLedgerWorkspace() {
 
   // Synchronize state when location or search parameters change via router
   useEffect(() => {
-    setIsNotFoundRoute(!isKnownApplicationPath(location.pathname, searchParams));
+    setIsNotFoundRoute(!isKnownApplicationPath(location.pathname, searchParams, customVehicles));
     const guideMatch = parseGuidePath(location.pathname);
-    const hybrid = parseHybridObdPath(location.pathname);
-    const matchup = parseCompareMatchupPath(location.pathname);
+    const dossierMatch = parseSellerDossierPath(location.pathname);
+    const hybrid = parseHybridObdPath(location.pathname, customVehicles);
+    const matchup = parseCompareMatchupWithCustom(location.pathname, customVehicles);
     const riskMileage = parseRiskMileagePath(location.pathname);
-    const cleanVehicle = parseCleanVehiclePath(location.pathname);
+    const cleanVehicle = parseCleanVehiclePath(location.pathname, customVehicles);
     const brandMatch = parseBrandHubPath(location.pathname);
 
     if (guideMatch) {
@@ -701,11 +876,19 @@ function DriveLedgerWorkspace() {
       setActiveBrandSlug(null);
     }
 
+    if (dossierMatch) {
+      setActiveDossierSlug(dossierMatch.slug);
+    } else {
+      setActiveDossierSlug(null);
+    }
+
     const qTab =
       searchParams.get('tab') ||
       (guideMatch
         ? 'guides'
-        : hybrid
+        : dossierMatch
+          ? 'dossier'
+          : hybrid
           ? 'obd'
           : matchup
             ? 'compare'
@@ -725,14 +908,19 @@ function DriveLedgerWorkspace() {
       setActiveTabState((prev) => (prev !== resolved ? resolved : prev));
     }
 
-    const explicitPreset = findExplicitPresetFromLocation(searchParams, location.pathname);
+    const explicitPreset = findExplicitPresetFromLocation(
+      searchParams,
+      location.pathname,
+      customVehicles
+    );
     if (explicitPreset) {
       setSelectedPresetIdState((prev) => (prev !== explicitPreset ? explicitPreset : prev));
     }
 
     const qPresetB = searchParams.get('presetB') || matchup?.presetB;
-    if (qPresetB && VEHICLE_PRESETS.some((p) => p.id === qPresetB)) {
-      setSecondaryPresetIdState((prev) => (prev !== qPresetB ? qPresetB : prev));
+    const resolvedPresetB = qPresetB ? resolveVehiclePreset(qPresetB, customVehicles) : null;
+    if (resolvedPresetB) {
+      setSecondaryPresetIdState((prev) => (prev !== resolvedPresetB.id ? resolvedPresetB.id : prev));
     }
 
     if (riskMileage?.odometerMiles) {
@@ -743,7 +931,11 @@ function DriveLedgerWorkspace() {
       setRiskOdometerOverride({ miles: null, slug: null });
     }
 
-    const explicitCode = findExplicitObdCodeFromLocation(searchParams, location.pathname);
+    const explicitCode = findExplicitObdCodeFromLocation(
+      searchParams,
+      location.pathname,
+      customVehicles
+    );
     if (explicitCode) {
       setHasSelectedObdCode(true);
       setSelectedObdCodeState((prev) => (prev !== explicitCode ? explicitCode : prev));
@@ -758,7 +950,7 @@ function DriveLedgerWorkspace() {
       );
       setActiveLegalModal(hashPolicy || null);
     }
-  }, [location.pathname, location.hash, searchParams]);
+  }, [location.pathname, location.hash, searchParams, customVehicles]);
 
   // Sync if user navigates via browser back/forward (popstate) or URL hashchange (#privacy, #terms, etc.)
   useEffect(() => {
@@ -773,17 +965,19 @@ function DriveLedgerWorkspace() {
     };
     const handlePopState = () => {
       const applyPopState = () => {
+        const currentCustom = customVehiclesRef.current;
         const params = new URLSearchParams(window.location.search || '');
-        setIsNotFoundRoute(!isKnownApplicationPath(window.location.pathname, params));
+        setIsNotFoundRoute(!isKnownApplicationPath(window.location.pathname, params, currentCustom));
         const regParam = params.get('reg')?.toUpperCase();
         if (regParam && ['US', 'UK', 'EU'].includes(regParam) && regParam !== regionRef.current) {
           setRegion(regParam);
         }
         const guideMatch = parseGuidePath(window.location.pathname);
-        const hybrid = parseHybridObdPath(window.location.pathname);
-        const matchup = parseCompareMatchupPath(window.location.pathname);
+        const dossierMatch = parseSellerDossierPath(window.location.pathname);
+        const hybrid = parseHybridObdPath(window.location.pathname, currentCustom);
+        const matchup = parseCompareMatchupWithCustom(window.location.pathname, currentCustom);
         const riskMileage = parseRiskMileagePath(window.location.pathname);
-        const cleanVehicle = parseCleanVehiclePath(window.location.pathname);
+        const cleanVehicle = parseCleanVehiclePath(window.location.pathname, currentCustom);
         const brandMatch = parseBrandHubPath(window.location.pathname);
         if (guideMatch) {
           setActiveGuideSlug(guideMatch.slug);
@@ -795,11 +989,18 @@ function DriveLedgerWorkspace() {
         } else {
           setActiveBrandSlug(null);
         }
+        if (dossierMatch) {
+          setActiveDossierSlug(dossierMatch.slug);
+        } else {
+          setActiveDossierSlug(null);
+        }
         const qTab =
           params.get('tab') ||
           (guideMatch
             ? 'guides'
-            : hybrid
+            : dossierMatch
+              ? 'dossier'
+              : hybrid
               ? 'obd'
               : matchup
                 ? 'compare'
@@ -822,13 +1023,18 @@ function DriveLedgerWorkspace() {
           VALID_TABS.includes(resolved) ? resolved : 'overview'
         );
 
-        const explicitPreset = findExplicitPresetFromLocation(params, window.location.pathname);
+        const explicitPreset = findExplicitPresetFromLocation(
+          params,
+          window.location.pathname,
+          currentCustom
+        );
         const nextPreset = explicitPreset || null;
         selectedPresetIdRef.current = nextPreset;
         setSelectedPresetIdState(nextPreset);
 
         const qPresetB = params.get('presetB') || matchup?.presetB;
-        const nextSecondary = qPresetB && VEHICLE_PRESETS.some((p) => p.id === qPresetB) ? qPresetB : null;
+        const resolvedSecondary = qPresetB ? resolveVehiclePreset(qPresetB, currentCustom) : null;
+        const nextSecondary = resolvedSecondary ? resolvedSecondary.id : null;
         secondaryPresetIdRef.current = nextSecondary;
         setSecondaryPresetIdState(nextSecondary);
 
@@ -840,8 +1046,13 @@ function DriveLedgerWorkspace() {
           setRiskOdometerOverride({ miles: null, slug: null });
         }
 
-        const explicitCode = findExplicitObdCodeFromLocation(params, window.location.pathname);
-        const nextCode = explicitCode || resolveCompatibleObdCode(explicitPreset, null);
+        const explicitCode = findExplicitObdCodeFromLocation(
+          params,
+          window.location.pathname,
+          currentCustom
+        );
+        const nextCode =
+          explicitCode || resolveCompatibleObdCode(explicitPreset, null, currentCustom);
         hasSelectedObdCodeRef.current = Boolean(explicitCode);
         selectedObdCodeRef.current = nextCode;
         setHasSelectedObdCode(Boolean(explicitCode));
@@ -949,6 +1160,7 @@ function DriveLedgerWorkspace() {
         selectedPresetId={selectedPresetId}
         hasSelectedVehicle={hasSelectedVehicle}
         onSelectPreset={handleSelectPreset}
+        onOpenCommandPalette={() => setCommandPaletteOpen(true)}
       />
 
       {/* Main Content Container */}
@@ -1072,6 +1284,12 @@ function DriveLedgerWorkspace() {
                 onNavigateToBlog={() => handleSelectTab('guides')}
                 onNavigateToGuides={() => handleSelectTab('guides')}
                 onNavigateToVehicles={handleNavigateToVehicles}
+                onNavigateToQuoteChecker={() => handleSelectTab('quote')}
+                onNavigateToBudgetMatcher={() => handleSelectTab('budget')}
+                onNavigateToDealAnalyzer={() => handleSelectTab('deal')}
+                onNavigateToVinLookup={() => handleSelectTab('vin')}
+                onNavigateToServiceLog={() => handleSelectTab('servicelog')}
+                onNavigateToCompare={handleNavigateToCompare}
                 onSelectGuide={handleSelectGuide}
               />
             )}
@@ -1091,6 +1309,8 @@ function DriveLedgerWorkspace() {
                 onNavigateToHybridObd={handleNavigateToHybridObd}
                 onNavigateToCompare={handleNavigateToCompare}
                 onNavigateToVehicles={handleNavigateToVehicles}
+                onNavigateToDealAnalyzer={() => handleSelectTab('deal')}
+                onNavigateToCarFinder={() => handleSelectTab('finder')}
               />
             )}
 
@@ -1108,6 +1328,7 @@ function DriveLedgerWorkspace() {
                 onNavigateToHybridObd={handleNavigateToHybridObd}
                 onNavigateToCompare={handleNavigateToCompare}
                 onNavigateToVehicles={handleNavigateToVehicles}
+                onNavigateToQuoteChecker={() => handleSelectTab('quote')}
                 initialOdometerMiles={riskOdometerOverride?.miles}
               />
             )}
@@ -1129,6 +1350,7 @@ function DriveLedgerWorkspace() {
                 onNavigateToHybridObd={handleNavigateToHybridObd}
                 onNavigateToCompare={handleNavigateToCompare}
                 onNavigateToVehicles={handleNavigateToVehicles}
+                onNavigateToQuoteChecker={() => handleSelectTab('quote')}
               />
             )}
 
@@ -1171,6 +1393,52 @@ function DriveLedgerWorkspace() {
                 standalone
               />
             )}
+
+            {/* TAB 5A: 5-STEP VISUAL CAR FINDER QUIZ */}
+            {activeTab === 'finder' && (
+              <CarFinderQuiz
+                onNavigateToTco={handleNavigateToPresetTco}
+                onNavigateToChecklist={handleNavigateToChecklist}
+                onNavigateToCompare={handleNavigateToCompare}
+              />
+            )}
+
+            {/* TAB 5B: SMART BUYER & OWNER TOOLS HUB */}
+            {SMART_TOOL_TABS.includes(activeTab) && (
+              <SmartBuyerToolsHub
+                activeToolTab={activeTab}
+                onSelectToolTab={handleSelectTab}
+                selectedPresetId={selectedPresetId}
+                hasSelectedVehicle={hasSelectedVehicle}
+                onSelectPreset={handleSelectPreset}
+                onNavigateToTco={handleNavigateToPresetTco}
+                onNavigateToRisk={handleNavigateToRiskMatrix}
+                onNavigateToObd={handleNavigateToObd}
+                onNavigateToChecklist={handleNavigateToChecklist}
+                onNavigateToCompare={handleNavigateToCompare}
+                onNavigateToSellerDossier={(dossierPath) => {
+                  const parsed = parseSellerDossierPath(dossierPath);
+                  if (parsed) {
+                    setActiveDossierSlug(parsed.slug);
+                    setActiveTabState('dossier');
+                    setIsNotFoundRoute(false);
+                    navigate(dossierPath);
+                  }
+                }}
+              />
+            )}
+
+            {/* TAB 5C: PUBLIC SHAREABLE SELLER SERVICE DOSSIER (/dossier/:slug) */}
+            {activeTab === 'dossier' && (
+              <PublicSellerDossierPage
+                dossierSlug={activeDossierSlug}
+                onNavigateToTco={handleNavigateToPresetTco}
+                onNavigateToChecklist={handleNavigateToChecklist}
+              />
+            )}
+
+            {/* TAB 5D: 9:16 SHORTS / TIKTOK / REDDIT VIRAL CONTENT STUDIO (/studio) */}
+            {activeTab === 'studio' && <ViralContentStudioPage />}
 
             {/* SUBPAGE: COMPLETE BRAND & MODEL HTML VEHICLE DIRECTORY & BRAND HUBS */}
             {activeTab === 'vehicles' && (
@@ -1243,6 +1511,15 @@ function DriveLedgerWorkspace() {
           hasSelectedVehicle={hasSelectedVehicle}
         />
       </main>
+
+      {/* Global Cmd+K / Ctrl+K Command Palette */}
+      <CommandPaletteDialog
+        open={commandPaletteOpen}
+        onClose={() => setCommandPaletteOpen(false)}
+        onSelectTab={handleSelectTab}
+        onSelectPreset={handleSelectPreset}
+        onSelectObdCode={handleNavigateToObd}
+      />
 
       {/* Comprehensive Legal & Regulatory Modal Suite (only rendered as overlay when opened via #hash) */}
       {activeLegalModal && !isDirectLegalPath && (

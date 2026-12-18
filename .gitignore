@@ -3,6 +3,9 @@ STITCH_DESIGN_PROMPTS.md
 node_modules/
 dist/
 .vite/
+.wrangler/
+.dev.vars
+.dev.vars.*
 
 # Logok és helyi beállítások
 *.log

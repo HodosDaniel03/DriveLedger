@@ -16,11 +16,13 @@ import { VEHICLE_PRESETS } from '../../data/vehiclePresets';
 import {
   MAINTENANCE_COMPONENTS,
   evaluateComponentHealth,
-  calculateOemRiskMultiplier,
+  calculateMaintenanceReserve,
+  calculateReliabilityScore,
   calculateTcoProjection,
   filterComponentsForPowertrain,
   isPureElectric,
 } from '../../data/maintenanceData';
+import { getKnownIssuesForEngine } from '../../data/vehicles/index.js';
 import { Pill } from './OdometerPrimitives';
 
 export function formatShieldsSegment(value) {
@@ -280,60 +282,28 @@ export default function ForumShareModal({
             }),
           }));
 
-    const oemMultiplier = calculateOemRiskMultiplier(resolvedOdometerMiles);
-
     // Reliability Score (0-100)
     let score = riskSummary?.reliabilityScore ?? reliabilityScore;
     if (typeof score !== 'number' || Number.isNaN(score)) {
-      if (!components.length) {
-        score = 75;
-      } else {
-        const avgWear =
-          components.reduce(
-            (acc, c) => acc + (c.health?.wearPctOfCritical || 0),
-            0
-          ) / components.length;
-        const criticalCount = components.filter(
-          (c) => c.health?.status === 'CRITICAL'
-        ).length;
-        const warningCount = components.filter(
-          (c) => c.health?.status === 'WARNING'
-        ).length;
-        const penalty = criticalCount * 14 + warningCount * 6;
-        const oemDeduction =
-          scheduleMode === 'oem'
-            ? Math.min(
-                25,
-                Math.max(18, Math.round(18 + (resolvedOdometerMiles / 120000) * 7))
-              )
-            : 0;
-        score = Math.min(
-          95,
-          Math.max(18, Math.round(100 - avgWear * 0.45 - penalty - oemDeduction))
-        );
-      }
+      score = calculateReliabilityScore({
+        evaluatedComponents: components,
+        vehicle: resolvedVehicle,
+        physicalOdometerMiles: resolvedOdometerMiles,
+        scheduleMode,
+        knownIssues: resolvedVehicle?.id ? getKnownIssuesForEngine(resolvedVehicle.id) : [],
+      });
     }
 
     // 12-Month Repair Risk Reserve
     let reserveUsd = riskSummary?.serviceReserveUsd ?? serviceReserveUsd;
     if (typeof reserveUsd !== 'number' || Number.isNaN(reserveUsd)) {
-      let rawReserve = 0;
-      for (const item of components) {
-        const range = item.health?.scaledCostsUsd?.independent || item.costsUsd?.independent || [700, 1300];
-        const avgCost = (range[0] + range[1]) / 2;
-        if (item.health?.status === 'CRITICAL') {
-          rawReserve += avgCost * 0.75;
-        } else if (item.health?.status === 'WARNING') {
-          rawReserve += avgCost * 0.35;
-        } else {
-          rawReserve += avgCost * 0.12;
-        }
-      }
-      const baseRounded = Math.round(rawReserve);
-      reserveUsd =
-        scheduleMode === 'oem'
-          ? Math.round(baseRounded * oemMultiplier)
-          : baseRounded;
+      reserveUsd = calculateMaintenanceReserve({
+        evaluatedComponents: components,
+        workshopTier: 'independent',
+        annualDistanceMiles: resolvedVehicle?.annualDistanceMiles || 12000,
+        vehicle: resolvedVehicle,
+        scheduleMode,
+      });
     }
 
     // Highest-risk component
@@ -392,6 +362,12 @@ export default function ForumShareModal({
     2
   );
   const score = resolvedRisk.score;
+  const scoreColorClass =
+    score >= 72
+      ? 'text-emerald-400'
+      : score >= 48
+        ? 'text-amber-300'
+        : 'text-rose-400';
   const topRiskLabel = resolvedRisk.topRiskLabel;
   const criticalDefectTag = resolvedRisk.criticalDefectTag;
   const horizonYears = resolvedTco.yearlySchedule?.length || 5;
@@ -463,18 +439,30 @@ export default function ForumShareModal({
     const safeVehicleName = escXml(resolvedVehicle.name);
     const safeShortName = escXml(resolvedVehicle.shortName || resolvedVehicle.name);
 
+    const scoreHtmlHex = score >= 72 ? '#4ADE80' : score >= 48 ? '#FCD34D' : '#FB7185';
+    const scoreSvgFill = score >= 72 ? '#183D22' : score >= 48 ? '#78350F' : '#881337';
+    const scoreShieldsColor = score >= 72 ? '183D22' : score >= 48 ? 'B45309' : 'BE123C';
+
+    const liveEdgeBadgeUrl = `https://mydriveledger.com/api/badge/${encodeURIComponent(
+      resolvedVehicle.id || 'vw-golf-20-tdi'
+    )}.svg?reg=${encodeURIComponent(region || 'EU')}&odo=${Math.round(resolvedOdometerMiles)}`;
+
     const badge = [
       `<!-- 1. DriveLedger Reliability & TCO Embed Badge (HTML) -->`,
       `<a href="${safeHtmlUrl}" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:10px;padding:10px 14px;border-radius:10px;background:#121215;color:#F7F7F4;border:1px solid #27272A;font-family:system-ui,-apple-system,sans-serif;font-size:12px;text-decoration:none;line-height:1.4;">`,
-      `  <strong style="color:#4ADE80;">DriveLedger ${score}/100</strong>`,
+      `  <strong style="color:${scoreHtmlHex};">DriveLedger ${score}/100</strong>`,
       `  <span>${safeVehicleName} · 5-Yr TCO: <strong>${escXml(tcoFormatted)}</strong> (${escXml(monthlyFormatted)}/mo · ${escXml(costPerUnitFormatted)}/${escXml(distanceUnit)}) · 12-Mo Reserve: ${escXml(reserveFormatted)}</span>`,
       `</a>`,
       '',
       `<!-- 2. Self-Contained Inline SVG Badge (Zero External Dependencies) -->`,
-      `<a href="${safeHtmlUrl}" target="_blank" rel="noopener"><svg xmlns="http://www.w3.org/2000/svg" width="460" height="36" role="img" aria-label="${svgTitle}"><rect width="460" height="36" rx="8" fill="#121215"/><rect x="1" y="1" width="138" height="34" rx="7" fill="#183D22"/><text x="70" y="22" fill="#FFFFFF" font-family="system-ui,sans-serif" font-size="12" font-weight="700" text-anchor="middle">DriveLedger ${score}/100</text><text x="152" y="22" fill="#F7F7F4" font-family="system-ui,sans-serif" font-size="11.5">${safeShortName} · ${escXml(tcoFormatted)} ${horizonYears}-Yr (${escXml(monthlyFormatted)}/mo)</text></svg></a>`,
+      `<a href="${safeHtmlUrl}" target="_blank" rel="noopener"><svg xmlns="http://www.w3.org/2000/svg" width="460" height="36" role="img" aria-label="${svgTitle}"><rect width="460" height="36" rx="8" fill="#121215"/><rect x="1" y="1" width="138" height="34" rx="7" fill="${scoreSvgFill}"/><text x="70" y="22" fill="#FFFFFF" font-family="system-ui,sans-serif" font-size="12" font-weight="700" text-anchor="middle">DriveLedger ${score}/100</text><text x="152" y="22" fill="#F7F7F4" font-family="system-ui,sans-serif" font-size="11.5">${safeShortName} · ${escXml(tcoFormatted)} ${horizonYears}-Yr (${escXml(monthlyFormatted)}/mo)</text></svg></a>`,
       '',
       `<!-- 3. Markdown Badge for Listings / Blogs / GitHub / Forums -->`,
-      `[![DriveLedger ${resolvedVehicle.name} Reliability ${score}/100 | ${horizonYears}-Yr TCO ${tcoFormatted}](https://img.shields.io/badge/${safeBadgeLabel}-${safeBadgeValue}-183D22?style=for-the-badge)](${shareUrl})`,
+      `[![DriveLedger ${resolvedVehicle.name} Reliability ${score}/100 | ${horizonYears}-Yr TCO ${tcoFormatted}](https://img.shields.io/badge/${safeBadgeLabel}-${safeBadgeValue}-${scoreShieldsColor}?style=for-the-badge)](${shareUrl})`,
+      '',
+      `<!-- 4. Live First-Party Edge Forum Signature SVG Badge (BBCode & Markdown) -->`,
+      `[url=${shareUrl}][img]${liveEdgeBadgeUrl}[/img][/url]`,
+      `[![${resolvedVehicle.shortName || resolvedVehicle.name} Live Telemetry Badge](${liveEdgeBadgeUrl})](${shareUrl})`,
     ].join('\n');
 
     return {
@@ -602,7 +590,7 @@ export default function ForumShareModal({
               <span className="text-[11px] font-sans font-medium text-zinc-400 block">
                 Reliability
               </span>
-              <span className="text-sm sm:text-base font-mono font-bold text-emerald-400 tabular-nums inline-flex items-center gap-1">
+              <span className={`text-sm sm:text-base font-mono font-bold ${scoreColorClass} tabular-nums inline-flex items-center gap-1`}>
                 <Gauge className="w-3.5 h-3.5" aria-hidden="true" />
                 {score}/100
               </span>
@@ -703,7 +691,7 @@ export default function ForumShareModal({
               className="rounded-xl border border-border dark:border-zinc-800 bg-canvas dark:bg-zinc-900/70 p-3 flex flex-wrap items-center justify-between gap-2"
             >
               <div className="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-lg bg-[#121215] text-[#F7F7F4] border border-zinc-800 text-xs font-sans shadow-xs">
-                <strong className="text-emerald-400 font-mono tabular-nums">
+                <strong className={`${scoreColorClass} font-mono tabular-nums`}>
                   DriveLedger {score}/100
                 </strong>
                 <span className="text-zinc-200">

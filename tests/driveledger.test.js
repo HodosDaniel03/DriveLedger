@@ -635,7 +635,7 @@ console.log('✓ 6A. In-place <input type="range"> slider drag & DOM node preser
 
 // 6B. Test Tab Switching (TCO -> Powertrain Risk Matrix -> OBD-II Estimator) without hook state collision
 const navButtons = rootContainer.querySelectorAll(
-  (el) => el.tagName === 'BUTTON' && el.textContent.includes('Powertrain Risk Matrix')
+  (el) => (el.tagName === 'BUTTON' || el.tagName === 'A') && el.textContent.includes('Powertrain Risk Matrix')
 );
 assert.ok(navButtons.length > 0, 'Must find Powertrain Risk Matrix tab button');
 navButtons[0].dispatchEvent({ type: 'click' });
@@ -667,7 +667,7 @@ assert.ok(
 
 // Switch to OBD-II Workshop Estimator tab (previously crashed with TypeError: searchQuery.trim is not a function!)
 const obdTabBtn = rootContainer.querySelectorAll(
-  (el) => el.tagName === 'BUTTON' && el.textContent.includes('OBD-II Workshop Estimator')
+  (el) => (el.tagName === 'BUTTON' || el.tagName === 'A') && el.textContent.includes('OBD-II Workshop Estimator')
 )[0];
 assert.ok(obdTabBtn, 'Must find OBD-II Workshop Estimator tab button');
 obdTabBtn.dispatchEvent({ type: 'click' });
@@ -822,7 +822,7 @@ const consecutiveTabs = [
 
 for (const tabTarget of consecutiveTabs) {
   const tabBtn = rootContainer.querySelectorAll(
-    (el) => el.tagName === 'BUTTON' && el.textContent.includes(tabTarget.buttonText)
+    (el) => (el.tagName === 'BUTTON' || el.tagName === 'A') && el.textContent.includes(tabTarget.buttonText)
   )[0];
   assert.ok(tabBtn, `Must find Navbar tab button for ${tabTarget.buttonText}`);
   tabBtn.dispatchEvent({ type: 'click' });
@@ -858,7 +858,7 @@ assert.ok(
 
 // Switch to OBD tab and verify 3 consecutive OBD-II code clicks update on the first click without reverting
 const obdNavBtn = rootContainer.querySelectorAll(
-  (el) => el.tagName === 'BUTTON' && el.textContent.includes('OBD-II Workshop Estimator')
+  (el) => (el.tagName === 'BUTTON' || el.tagName === 'A') && el.textContent.includes('OBD-II Workshop Estimator')
 )[0];
 obdNavBtn.dispatchEvent({ type: 'click' });
 
@@ -1013,7 +1013,7 @@ assert.ok(
 
 // 5. Test Maintenance Risk Matrix in EU mode with colored status dots
 const riskTabNav = rootContainer.querySelectorAll(
-  (el) => el.tagName === 'BUTTON' && el.textContent.includes('Powertrain Risk Matrix')
+  (el) => (el.tagName === 'BUTTON' || el.tagName === 'A') && el.textContent.includes('Powertrain Risk Matrix')
 )[0];
 assert.ok(riskTabNav, 'Must find Risk Matrix tab button');
 riskTabNav.dispatchEvent({ type: 'click' });
@@ -1031,7 +1031,7 @@ assert.ok(
 
 // 6. Test OBD Estimator: single arrow CTA and CircleCheck icons
 const obdNav = rootContainer.querySelectorAll(
-  (el) => el.tagName === 'BUTTON' && el.textContent.includes('OBD-II Workshop Estimator')
+  (el) => (el.tagName === 'BUTTON' || el.tagName === 'A') && el.textContent.includes('OBD-II Workshop Estimator')
 )[0];
 assert.ok(obdNav, 'Must find OBD Estimator tab button');
 obdNav.dispatchEvent({ type: 'click' });
@@ -1084,7 +1084,7 @@ assert.ok(
 
 // 3. Switch to TCO Tab and verify Top VIN Check Affiliate Banner
 const tcoTabNav = rootContainer.querySelectorAll(
-  (el) => el.tagName === 'BUTTON' && el.textContent.includes('5-Yr True Cost to Own')
+  (el) => (el.tagName === 'BUTTON' || el.tagName === 'A') && el.textContent.includes('5-Yr True Cost to Own')
 )[0];
 assert.ok(tcoTabNav, 'Must find 5-Yr True Cost to Own tab button');
 tcoTabNav.dispatchEvent({ type: 'click' });
@@ -1220,7 +1220,7 @@ assert.ok(
 
 // 7. Switch to Risk Matrix Tab and verify Top Warranty Affiliate Banner & Maintenance Milestones
 const riskNavBtn = rootContainer.querySelectorAll(
-  (el) => el.tagName === 'BUTTON' && el.textContent.includes('Powertrain Risk Matrix')
+  (el) => (el.tagName === 'BUTTON' || el.tagName === 'A') && el.textContent.includes('Powertrain Risk Matrix')
 )[0];
 assert.ok(riskNavBtn, 'Must find Powertrain Risk Matrix tab button');
 riskNavBtn.dispatchEvent({ type: 'click' });
@@ -1338,7 +1338,7 @@ for (const sf of SYMPTOM_FILTERS) {
 
 // 2. Verify DPF Warning Light symptom filter chip exists on OBD tab
 const obdTabBtn6H = rootContainer.querySelectorAll(
-  (el) => el.tagName === 'BUTTON' && el.textContent.includes('OBD-II Workshop Estimator')
+  (el) => (el.tagName === 'BUTTON' || el.tagName === 'A') && el.textContent.includes('OBD-II Workshop Estimator')
 )[0];
 assert.ok(obdTabBtn6H, 'Must find OBD-II Workshop Estimator tab button');
 obdTabBtn6H.dispatchEvent({ type: 'click' });
@@ -1370,7 +1370,7 @@ assert.ok(typeof VehicleComparator === 'function', 'VehicleComparator must be an
 
 // 6. Interactive verification of VehicleComparator swapping & EV break-even annual targets
 const tcoNav6H = rootContainer.querySelectorAll(
-  (el) => el.tagName === 'BUTTON' && el.textContent.includes('5-Yr True Cost to Own')
+  (el) => (el.tagName === 'BUTTON' || el.tagName === 'A') && el.textContent.includes('5-Yr True Cost to Own')
 )[0];
 assert.ok(tcoNav6H, 'Must find 5-Yr True Cost to Own tab button for 6H verification');
 tcoNav6H.dispatchEvent({ type: 'click' });
@@ -1439,7 +1439,7 @@ assert.ok(currentHtml.includes('DriveLedger'), 'DriveLedger brand must be presen
 
 // 2. Verify FAQ Deduplication on Overview tab
 const overviewNavBtn = rootContainer.querySelectorAll(
-  (el) => el.tagName === 'BUTTON' && el.textContent.includes('Overview')
+  (el) => (el.tagName === 'BUTTON' || el.tagName === 'A') && el.textContent.includes('Overview')
 )[0];
 assert.ok(overviewNavBtn, 'Must find Overview navigation tab');
 overviewNavBtn.dispatchEvent({ type: 'click' });
@@ -1462,7 +1462,7 @@ assert.ok(
 
 // 3. Verify FAQ Deduplication on Methodology tab
 const methodologyNavBtn = rootContainer.querySelectorAll(
-  (el) => el.tagName === 'BUTTON' && el.textContent.includes('Methodology')
+  (el) => (el.tagName === 'BUTTON' || el.tagName === 'A') && el.textContent.includes('Methodology')
 )[0];
 assert.ok(methodologyNavBtn, 'Must find Methodology navigation link');
 methodologyNavBtn.dispatchEvent({ type: 'click' });
@@ -1481,7 +1481,7 @@ assert.ok(
 
 // 4. Verify Footer FAQ is visible on TCO tab
 const tcoNavBtn = rootContainer.querySelectorAll(
-  (el) => el.tagName === 'BUTTON' && el.textContent.includes('5-Yr True Cost to Own')
+  (el) => (el.tagName === 'BUTTON' || el.tagName === 'A') && el.textContent.includes('5-Yr True Cost to Own')
 )[0];
 assert.ok(tcoNavBtn, 'Must find TCO navigation tab');
 tcoNavBtn.dispatchEvent({ type: 'click' });
@@ -1492,7 +1492,7 @@ assert.ok(
 
 // 5. Verify Footer FAQ is visible on remaining non-FAQ tabs (risk, obd, reviews, blog)
 const riskNavBtn6I = rootContainer.querySelectorAll(
-  (el) => el.tagName === 'BUTTON' && el.textContent.includes('Maintenance Check')
+  (el) => (el.tagName === 'BUTTON' || el.tagName === 'A') && el.textContent.includes('Maintenance Check')
 )[0];
 assert.ok(riskNavBtn6I, 'Must find Maintenance Check tab');
 riskNavBtn6I.dispatchEvent({ type: 'click' });
@@ -1502,7 +1502,7 @@ assert.ok(
 );
 
 const obdNavBtn6I = rootContainer.querySelectorAll(
-  (el) => el.tagName === 'BUTTON' && el.textContent.includes('OBD2 Repair Estimator')
+  (el) => (el.tagName === 'BUTTON' || el.tagName === 'A') && el.textContent.includes('OBD2 Repair Estimator')
 )[0];
 assert.ok(obdNavBtn6I, 'Must find OBD2 Repair Estimator tab');
 obdNavBtn6I.dispatchEvent({ type: 'click' });
@@ -1512,7 +1512,7 @@ assert.ok(
 );
 
 const catalogNavBtn6I = rootContainer.querySelectorAll(
-  (el) => el.tagName === 'BUTTON' && el.textContent.includes('Vehicle Catalog')
+  (el) => (el.tagName === 'BUTTON' || el.tagName === 'A') && el.textContent.includes('Vehicle Catalog')
 )[0];
 assert.ok(catalogNavBtn6I, 'Must find Vehicle Catalog link in Navbar');
 catalogNavBtn6I.dispatchEvent({ type: 'click' });
@@ -1522,7 +1522,7 @@ assert.ok(
 );
 
 const blogNavBtn6I = rootContainer.querySelectorAll(
-  (el) => el.tagName === 'BUTTON' && el.textContent.includes('Blog')
+  (el) => (el.tagName === 'BUTTON' || el.tagName === 'A') && el.textContent.includes('Blog')
 )[0];
 assert.ok(blogNavBtn6I, 'Must find Blog link in Navbar');
 blogNavBtn6I.dispatchEvent({ type: 'click' });

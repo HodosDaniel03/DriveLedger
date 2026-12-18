@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { VEHICLE_PRESETS } from '../../data/vehiclePresets';
 import { useUnits } from '../../context/UnitContext';
+import { COMMUNITY_UNLOCK_STORAGE_KEY } from '../../data/communityInvoiceSeed';
 
 export const COMMUNITY_INVOICES_STORAGE_KEY = 'shiftmetric_community_invoices_v1';
 
@@ -392,6 +393,30 @@ export default function CommunityInvoiceModal({ isOpen, onClose, onInvoiceSubmit
     };
 
     saveCommunityInvoice(newEntry);
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        window.localStorage.setItem(COMMUNITY_UNLOCK_STORAGE_KEY, '1');
+      }
+      if (typeof fetch === 'function' && selectedPresetId && selectedPresetId !== 'custom') {
+        const assemblyObj =
+          REPAIRED_ASSEMBLIES.find((a) => a.label === assemblyLabel) || REPAIRED_ASSEMBLIES[0];
+        fetch('/api/invoices', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            presetId: selectedPresetId,
+            assemblyId: assemblyObj.id,
+            workshopTier: workshopTier === 'dealership' ? 'dealer' : 'independent',
+            amountLocal: numericAmountLocal,
+            odometerKm: Math.round(numericOdoMiles * 1.60934),
+            repairYear: new Date().getUTCFullYear(),
+            isVerifiedReceipt: false,
+          }),
+        }).catch(() => {});
+      }
+    } catch {
+      // Safe local fallback
+    }
     setSubmittedAudit(newEntry);
     if (onInvoiceSubmitted) {
       onInvoiceSubmitted(newEntry);

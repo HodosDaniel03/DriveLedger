@@ -12,6 +12,7 @@ import {
   POWERTRAIN_ARCHETYPES,
   BRAND_TIER_MULTIPLIERS,
 } from './powertrainArchetypes.js';
+import { resolvePresetMarkets } from './regionalMarkets.js';
 
 const ORIGINAL_PRESETS = [
   // Canonical first preset for backward compatibility & tests
@@ -1353,9 +1354,19 @@ const basePresets = [
 const baseIdSet = new Set(basePresets.map((p) => p.id));
 const normalizedExtras = NORMALIZED_COMPACT_MODELS.filter((m) => !baseIdSet.has(m.id));
 
+function hydrateWithMarkets(rawPreset) {
+  const hydrated = hydrateVehiclePreset(rawPreset);
+  const { markets, primaryRegion } = resolvePresetMarkets(hydrated);
+  return {
+    ...hydrated,
+    markets,
+    primaryRegion,
+  };
+}
+
 export const VEHICLE_PRESETS = [
-  ...basePresets.map((p) => hydrateVehiclePreset(p)),
-  ...normalizedExtras.map((m) => hydrateVehiclePreset(m)),
+  ...basePresets.map((p) => hydrateWithMarkets(p)),
+  ...normalizedExtras.map((m) => hydrateWithMarkets(m)),
 ];
 
 export { POWERTRAIN_ARCHETYPES, BRAND_TIER_MULTIPLIERS, hydrateVehiclePreset };

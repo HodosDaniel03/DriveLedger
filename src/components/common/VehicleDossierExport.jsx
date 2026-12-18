@@ -15,10 +15,13 @@ import BrandLogo from './BrandLogo';
 import {
   MAINTENANCE_COMPONENTS,
   evaluateComponentHealth,
+  calculateMaintenanceReserve,
+  calculateReliabilityScore,
   calculateTcoProjection,
   filterComponentsForPowertrain,
   isPureElectric,
 } from '../../data/maintenanceData';
+import { getKnownIssuesForEngine } from '../../data/vehicles/index.js';
 
 const EV_INSPECTION_CHECKLIST = [
   {
@@ -315,20 +318,14 @@ export default function VehicleDossierExport({
     if (typeof reliabilityScore === 'number' && !Number.isNaN(reliabilityScore)) {
       return reliabilityScore;
     }
-    if (!resolvedComponents.length) return 75;
-    const avgWear =
-      resolvedComponents.reduce((acc, c) => acc + (c.health?.wearPctOfCritical || 0), 0) /
-      resolvedComponents.length;
-    const criticalCount = resolvedComponents.filter((c) => c.health?.status === 'CRITICAL').length;
-    const warningCount = resolvedComponents.filter((c) => c.health?.status === 'WARNING').length;
-    const penalty = criticalCount * 14 + warningCount * 6;
-    const oemDeduction =
-      scheduleMode === 'oem'
-        ? Math.min(25, Math.max(18, Math.round(18 + (physicalOdometerMiles / 120000) * 7)))
-        : 0;
-    const raw = 100 - avgWear * 0.45 - penalty - oemDeduction;
-    return Math.min(95, Math.max(18, Math.round(raw)));
-  }, [reliabilityScore, resolvedComponents, scheduleMode, physicalOdometerMiles]);
+    return calculateReliabilityScore({
+      evaluatedComponents: resolvedComponents,
+      vehicle,
+      physicalOdometerMiles,
+      scheduleMode,
+      knownIssues: vehicle?.id ? getKnownIssuesForEngine(vehicle.id) : [],
+    });
+  }, [reliabilityScore, resolvedComponents, vehicle, physicalOdometerMiles, scheduleMode]);
 
   // Build Price Negotiation & Immediate Risk Deduction items
   const negotiationAnalysis = useMemo(() => {
@@ -394,11 +391,17 @@ export default function VehicleDossierExport({
   }, [resolvedComponents, tco, vehicle, physicalOdometerMiles]);
 
   const resolvedReserveUsd = useMemo(() => {
-    if (typeof maintenanceReserve === 'number' && maintenanceReserve > 0) {
+    if (typeof maintenanceReserve === 'number' && !Number.isNaN(maintenanceReserve) && maintenanceReserve > 0) {
       return maintenanceReserve;
     }
-    return Math.max(850, Math.round(negotiationAnalysis.recommendedDeductionUsd * 0.8));
-  }, [maintenanceReserve, negotiationAnalysis]);
+    return calculateMaintenanceReserve({
+      evaluatedComponents: resolvedComponents,
+      workshopTier: 'independent',
+      annualDistanceMiles: vehicle?.annualDistanceMiles || 12000,
+      vehicle,
+      scheduleMode,
+    });
+  }, [maintenanceReserve, resolvedComponents, vehicle, scheduleMode]);
 
   const currentDate = new Date().toLocaleDateString('en-US', {
     year: 'numeric',
@@ -409,9 +412,9 @@ export default function VehicleDossierExport({
   const checkedCount = Object.values(checkedItems).filter(Boolean).length;
 
   const scoreToneClass =
-    resolvedReliabilityScore >= 75
+    resolvedReliabilityScore >= 72
       ? 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border-emerald-500/30'
-      : resolvedReliabilityScore >= 50
+      : resolvedReliabilityScore >= 48
         ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/30'
         : 'bg-rose-500/15 text-rose-800 dark:text-rose-300 border-rose-500/30';
 

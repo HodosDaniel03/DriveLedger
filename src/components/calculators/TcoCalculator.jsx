@@ -6,6 +6,8 @@ import {
   ChevronDown,
   CheckCircle2,
   Copy,
+  Scale,
+  ArrowRight,
 } from 'lucide-react';
 import { VEHICLE_PRESETS, getPresetById } from '../../data/vehiclePresets';
 import { useUnits } from '../../context/UnitContext';
@@ -37,10 +39,16 @@ import TcoVehiclePickerDialog from './tco/TcoVehiclePickerDialog';
 import TcoSecondaryDrawers from './tco/TcoSecondaryDrawers';
 import TcoVerdictCard from './tco/TcoVerdictCard';
 import TcoMobileBreakdownSheet from './tco/TcoMobileBreakdownSheet';
+import EngineVerdictBanner from './tco/EngineVerdictBanner';
+import UnifiedVehicleTimeline from './tco/UnifiedVehicleTimeline';
+import CommunityInvoicesPanel from '../common/CommunityInvoicesPanel';
+import ZeroDeadEndBridge from '../common/ZeroDeadEndBridge';
 import { evaluateMarketPriceDeal, generateNegotiationBattlecard } from '../../data/fixOrSellEngine.js';
 import {
   calculateTcoProjection,
   calculateNonLinearDepreciation,
+  calculateOwnershipValueScore,
+  getOwnershipValueVerdict,
 } from '../../data/maintenanceData.js';
 
 export { calculateNonLinearDepreciation, calculateTcoProjection };
@@ -77,6 +85,29 @@ const NEUTRAL_TCO_BASELINE = {
   residualCurve10Yr: [0.82, 0.71, 0.61, 0.52, 0.45, 0.39, 0.34, 0.29, 0.25, 0.21],
 };
 
+function readUrlNumericParam(name, allowZero = false) {
+  if (typeof window === 'undefined' || !window.location?.search) return null;
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const raw = params.get(name);
+    if (raw === null || raw.trim() === '') return null;
+    const num = Number(raw);
+    if (!Number.isFinite(num)) return null;
+    if (allowZero ? num < 0 : num <= 0) return null;
+    return Math.round(num);
+  } catch {
+    return null;
+  }
+}
+
+function resolvePresetSafe(id, garage) {
+  if (!id || typeof id !== 'string') return null;
+  if (typeof garage?.resolvePreset === 'function') {
+    return garage.resolvePreset(id);
+  }
+  return VEHICLE_PRESETS.some((p) => p.id === id) ? getPresetById(id) : null;
+}
+
 export default function TcoCalculator({
   selectedPresetId,
   hasSelectedVehicle: hasSelectedVehicleProp = Boolean(selectedPresetId),
@@ -91,6 +122,8 @@ export default function TcoCalculator({
   onNavigateToHybridObd,
   onNavigateToCompare,
   onNavigateToVehicles,
+  onNavigateToDealAnalyzer,
+  onNavigateToCarFinder,
 }) {
   const {
     currencySymbol,
@@ -106,26 +139,67 @@ export default function TcoCalculator({
     convertFuelPriceUsdGalToRegion,
   } = useUnits();
 
-  const isVehicleSelected = Boolean(
-    hasSelectedVehicleProp && selectedPresetId && VEHICLE_PRESETS.some((p) => p.id === selectedPresetId)
-  );
+  const garage = useGarage();
+
+  const resolvedSelectedPreset = useMemo(() => {
+    if (!hasSelectedVehicleProp || !selectedPresetId) return null;
+    return resolvePresetSafe(selectedPresetId, garage);
+  }, [hasSelectedVehicleProp, selectedPresetId, garage]);
+
+  const isVehicleSelected = Boolean(resolvedSelectedPreset);
   const hasSelectedVehicle = isVehicleSelected;
-  const activePreset = useMemo(
-    () => (isVehicleSelected ? getPresetById(selectedPresetId) : NEUTRAL_TCO_BASELINE),
-    [isVehicleSelected, selectedPresetId]
-  );
+  const activePreset = resolvedSelectedPreset || NEUTRAL_TCO_BASELINE;
+
+  const initialSyncedValues = useMemo(() => {
+    const urlOdo = readUrlNumericParam('odo', true);
+    const urlPrice = readUrlNumericParam('price', false);
+    const propOdo =
+      initialOdometerMiles !== undefined &&
+      initialOdometerMiles !== null &&
+      initialOdometerMiles !== '' &&
+      Number.isFinite(Number(initialOdometerMiles)) &&
+      Number(initialOdometerMiles) > 0
+        ? Math.round(Number(initialOdometerMiles))
+        : null;
+    const overrides =
+      isVehicleSelected && garage?.isProviderActive && typeof garage?.getVehicleOverrides === 'function'
+        ? garage.getVehicleOverrides(activePreset.id) || {}
+        : {};
+
+    return {
+      purchasePriceUsd:
+        urlPrice !== null
+          ? urlPrice
+          : overrides.purchasePriceUsd !== undefined
+            ? overrides.purchasePriceUsd
+            : activePreset.purchasePriceUsd,
+      odometerMiles:
+        urlOdo !== null
+          ? urlOdo
+          : propOdo !== null
+            ? propOdo
+            : overrides.odometerMiles !== undefined
+              ? overrides.odometerMiles
+              : activePreset.defaultOdometerMiles,
+      annualDistanceMiles:
+        overrides.annualDistanceMiles !== undefined
+          ? overrides.annualDistanceMiles
+          : activePreset.annualDistanceMiles,
+      drivingStyle: overrides.drivingStyle || 'mixed',
+      workshopTier: overrides.workshopTier || 'independent',
+    };
+    // Initial computation only on mount
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Upfront Primary Controls State
-  const [purchasePriceUsd, setPurchasePriceUsd] = useState(activePreset.purchasePriceUsd);
-  const [odometerMiles, setOdometerMiles] = useState(() =>
-    Number(initialOdometerMiles) > 0
-      ? Math.round(Number(initialOdometerMiles))
-      : activePreset.defaultOdometerMiles
-  );
-  const [annualDistanceMiles, setAnnualDistanceMiles] = useState(activePreset.annualDistanceMiles);
+  const [purchasePriceUsd, setPurchasePriceUsd] = useState(initialSyncedValues.purchasePriceUsd);
+  const [odometerMiles, setOdometerMiles] = useState(initialSyncedValues.odometerMiles);
+  const [annualDistanceMiles, setAnnualDistanceMiles] = useState(initialSyncedValues.annualDistanceMiles);
   const [horizonYears, setHorizonYears] = useState(5);
   const [financeType, setFinanceType] = useState('loan'); // 'cash' | 'loan' | 'lease'
   const prevPresetIdRef = useRef(activePreset.id);
+  const prevInitialOdoRef = useRef(initialOdometerMiles);
 
   // Secondary Progressive Disclosure State
   const [financeDrawerOpen, setFinanceDrawerOpen] = useState(false);
@@ -135,12 +209,12 @@ export default function TcoCalculator({
   const [annualInsuranceUsd, setAnnualInsuranceUsd] = useState(activePreset.annualInsuranceUsd);
   const [annualTaxRegUsd, setAnnualTaxRegUsd] = useState(0);
   const [depreciationTweakPct, setDepreciationTweakPct] = useState(0);
-  const [workshopTier, setWorkshopTier] = useState('independent'); // 'diy' | 'independent' | 'dealership'
+  const [workshopTier, setWorkshopTier] = useState(initialSyncedValues.workshopTier); // 'diy' | 'independent' | 'dealership'
   const [downPaymentPct, setDownPaymentPct] = useState(20);
   const [aprPct, setAprPct] = useState(activePreset.isEv ? 5.2 : 6.4);
   const [loanTermMonths, setLoanTermMonths] = useState(60);
   const [leaseTermMonths, setLeaseTermMonths] = useState(36);
-  const [drivingStyle, setDrivingStyle] = useState('mixed'); // 'city' | 'mixed' | 'highway'
+  const [drivingStyle, setDrivingStyle] = useState(initialSyncedValues.drivingStyle); // 'city' | 'mixed' | 'highway'
 
   // Modals, Sheets & Inline Tools State
   const [showComparator, setShowComparator] = useState(false);
@@ -167,11 +241,77 @@ export default function TcoCalculator({
   }, [isVehicleSelected, selectedPresetId]);
 
   const draftPreset = useMemo(
-    () => (draftPresetId && VEHICLE_PRESETS.some((p) => p.id === draftPresetId) ? getPresetById(draftPresetId) : null),
-    [draftPresetId]
+    () => resolvePresetSafe(draftPresetId, garage),
+    [draftPresetId, garage]
   );
 
-  const garage = useGarage();
+  const persistVehicleOverrides = useCallback(
+    (partial) => {
+      if (!isVehicleSelected || !activePreset?.id || activePreset.id === '__unselected__') return;
+      if (!garage?.isProviderActive || typeof garage?.updateVehicleOverrides !== 'function') return;
+      const current = typeof garage.getVehicleOverrides === 'function'
+        ? garage.getVehicleOverrides(activePreset.id) || {}
+        : {};
+      const diff = {};
+      let hasDiff = false;
+      for (const [key, rawVal] of Object.entries(partial)) {
+        if (rawVal === undefined) continue;
+        const nextVal =
+          typeof rawVal === 'number' && Number.isFinite(rawVal) ? Math.round(rawVal) : rawVal;
+        if (current[key] !== nextVal) {
+          diff[key] = nextVal;
+          hasDiff = true;
+        }
+      }
+      if (hasDiff) {
+        garage.updateVehicleOverrides(activePreset.id, diff);
+      }
+    },
+    [isVehicleSelected, activePreset?.id, garage]
+  );
+
+  const handlePurchasePriceChange = useCallback(
+    (nextVal) => {
+      const normalized = Math.max(0, Number(nextVal) || 0);
+      setPurchasePriceUsd(normalized);
+      persistVehicleOverrides({ purchasePriceUsd: normalized });
+    },
+    [persistVehicleOverrides]
+  );
+
+  const handleOdometerChange = useCallback(
+    (nextVal) => {
+      const normalized = Math.max(0, Number(nextVal) || 0);
+      setOdometerMiles(normalized);
+      persistVehicleOverrides({ odometerMiles: normalized });
+    },
+    [persistVehicleOverrides]
+  );
+
+  const handleAnnualDistanceChange = useCallback(
+    (nextVal) => {
+      const normalized = Math.max(0, Number(nextVal) || 0);
+      setAnnualDistanceMiles(normalized);
+      persistVehicleOverrides({ annualDistanceMiles: normalized });
+    },
+    [persistVehicleOverrides]
+  );
+
+  const handleDrivingStyleChange = useCallback(
+    (nextStyle) => {
+      setDrivingStyle(nextStyle);
+      persistVehicleOverrides({ drivingStyle: nextStyle });
+    },
+    [persistVehicleOverrides]
+  );
+
+  const handleWorkshopTierChange = useCallback(
+    (nextTier) => {
+      setWorkshopTier(nextTier);
+      persistVehicleOverrides({ workshopTier: nextTier });
+    },
+    [persistVehicleOverrides]
+  );
 
   const isSavedInGarage = useMemo(() => {
     if (!isVehicleSelected) return false;
@@ -198,27 +338,53 @@ export default function TcoCalculator({
 
   // Sync state when activePreset or initialOdometerMiles changes
   useEffect(() => {
-    const presetChanged = prevPresetIdRef.current !== activePreset.id;
+    const prevPresetId = prevPresetIdRef.current;
+    const presetChanged = prevPresetId !== activePreset.id;
+    const initialOdoChanged = prevInitialOdoRef.current !== initialOdometerMiles;
     prevPresetIdRef.current = activePreset.id;
+    prevInitialOdoRef.current = initialOdometerMiles;
+
     if (presetChanged) {
-      setPurchasePriceUsd(activePreset.purchasePriceUsd);
-      setOdometerMiles(
-        Number(initialOdometerMiles) > 0
-          ? Math.round(Number(initialOdometerMiles))
-          : activePreset.defaultOdometerMiles
+      const wasUnselected = prevPresetId === '__unselected__';
+      const overrides =
+        wasUnselected &&
+        isVehicleSelected &&
+        garage?.isProviderActive &&
+        typeof garage?.getVehicleOverrides === 'function'
+          ? garage.getVehicleOverrides(activePreset.id) || {}
+          : {};
+      const propOdo =
+        Number(initialOdometerMiles) > 0 ? Math.round(Number(initialOdometerMiles)) : null;
+
+      setPurchasePriceUsd(
+        overrides.purchasePriceUsd !== undefined
+          ? overrides.purchasePriceUsd
+          : activePreset.purchasePriceUsd
       );
-      setAnnualDistanceMiles(activePreset.annualDistanceMiles);
+      setOdometerMiles(
+        propOdo !== null
+          ? propOdo
+          : overrides.odometerMiles !== undefined
+            ? overrides.odometerMiles
+            : activePreset.defaultOdometerMiles
+      );
+      setAnnualDistanceMiles(
+        overrides.annualDistanceMiles !== undefined
+          ? overrides.annualDistanceMiles
+          : activePreset.annualDistanceMiles
+      );
+      setDrivingStyle(overrides.drivingStyle || 'mixed');
+      setWorkshopTier(overrides.workshopTier || 'independent');
       setMpgUs(activePreset.mpgUs);
       setFuelPriceUsdGal(activePreset.defaultFuelPriceUsdGal);
       setAnnualInsuranceUsd(activePreset.annualInsuranceUsd);
       setAnnualTaxRegUsd(0);
       setDepreciationTweakPct(0);
-      setWorkshopTier('independent');
       setJustSavedGarage(false);
-    } else if (Number(initialOdometerMiles) > 0) {
+    } else if (initialOdoChanged && Number(initialOdometerMiles) > 0) {
       setOdometerMiles(Math.round(Number(initialOdometerMiles)));
     }
-  }, [activePreset, initialOdometerMiles]);
+  }, [activePreset, initialOdometerMiles, isVehicleSelected, garage]);
 
   const activeDownPaymentPct = financeType === 'cash' ? 100 : downPaymentPct;
   const activeAprPct = financeType === 'cash' ? 0 : aprPct;
@@ -342,36 +508,23 @@ export default function TcoCalculator({
     setTimeout(() => setCopiedScript(false), 2500);
   }, [battlecard?.sellerScript]);
 
-  const ownershipValueScore = useMemo(() => {
-    let score = 72;
-    if (activePreset.isEv) score += 10;
-    if (tco.costPerMileUsd < 0.45) score += 6;
-    if (tco.costPerMileUsd > 0.65) score -= 8;
-    if (activePreset.finalRetentionPct > 45) score += 4;
-    return Math.min(94, Math.max(45, Math.round(score)));
-  }, [activePreset, tco]);
+  const ownershipValueScore = useMemo(
+    () =>
+      calculateOwnershipValueScore({
+        tco,
+        vehicle: activePreset,
+        purchasePriceUsd,
+        odometerMiles,
+        annualDistanceMiles,
+        horizonYears,
+      }),
+    [tco, activePreset, purchasePriceUsd, odometerMiles, annualDistanceMiles, horizonYears]
+  );
 
-  const ownershipVerdict = useMemo(() => {
-    if (ownershipValueScore >= 75) {
-      return {
-        text: 'Great Long-Term Value',
-        badgeClass: 'bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800/40',
-        barClass: 'bg-emerald-600 dark:bg-emerald-500',
-      };
-    }
-    if (ownershipValueScore >= 60) {
-      return {
-        text: 'Average Ownership Cost',
-        badgeClass: 'bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-800/40',
-        barClass: 'bg-amber-500 dark:bg-amber-400',
-      };
-    }
-    return {
-      text: 'High Depreciation / Repair Risk',
-      badgeClass: 'bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-400 border-rose-200 dark:border-rose-800/40',
-      barClass: 'bg-rose-600 dark:bg-rose-500',
-    };
-  }, [ownershipValueScore]);
+  const ownershipVerdict = useMemo(
+    () => getOwnershipValueVerdict(ownershipValueScore),
+    [ownershipValueScore]
+  );
 
   const displayPrice = Math.round(convertUsdToRegion(purchasePriceUsd));
   const displayOdometer = Math.round(convertMilesToRegion(odometerMiles));
@@ -489,8 +642,8 @@ export default function TcoCalculator({
         })(),
         badge: (
           <RiskBadge
-            level={ownershipValueScore >= 70 ? 'low' : ownershipValueScore >= 45 ? 'moderate' : 'critical'}
-            label={ownershipValueScore >= 70 ? 'Low Risk' : ownershipValueScore >= 45 ? 'Moderate Risk' : 'High Risk'}
+            level={ownershipValueScore >= 75 ? 'low' : ownershipValueScore >= 60 ? 'moderate' : 'critical'}
+            label={ownershipValueScore >= 75 ? 'Low Risk' : ownershipValueScore >= 60 ? 'Moderate Risk' : 'High Risk'}
           />
         ),
       },
@@ -523,6 +676,25 @@ export default function TcoCalculator({
         subtitle="Depreciation, fuel, insurance, maintenance, and financing in one transparent forecast."
         className="!mb-0 max-w-none"
       />
+
+      {hasSelectedVehicle && (
+        <EngineVerdictBanner
+          preset={activePreset}
+          odometerMiles={odometerMiles}
+          monthlyCostUsd={tco.monthlyEconomicCostUsd}
+          urbanTripSharePct={drivingStyle === 'city' ? 75 : drivingStyle === 'highway' ? 20 : 45}
+          onOpenChecklist={
+            onNavigateToChecklist ? () => onNavigateToChecklist(activePreset.id) : undefined
+          }
+          onOpenTimeline={() => {
+            if (typeof document !== 'undefined') {
+              document
+                .getElementById('unified-vehicle-timeline')
+                ?.scrollIntoView({ behavior: 'smooth' });
+            }
+          }}
+        />
+      )}
 
       {/* Desktop Two-Column Split Workspace (58% Left Inputs / 42% Right Sticky Verdict Card) */}
       <div className="grid gap-6 lg:grid-cols-12 lg:gap-8 items-start min-w-0">
@@ -693,7 +865,7 @@ export default function TcoCalculator({
                   min={0}
                   max={200000}
                   prefix={currencySymbol}
-                  onChangeValue={(val) => setPurchasePriceUsd(convertRegionToUsd(val))}
+                  onChangeValue={(val) => handlePurchasePriceChange(convertRegionToUsd(val))}
                   inputClassName="w-20 text-right bg-transparent outline-none font-mono font-semibold text-base tabular-nums text-ink dark:text-zinc-50"
                 />
               </div>
@@ -704,7 +876,7 @@ export default function TcoCalculator({
                 max={120000}
                 step={500}
                 value={Math.min(120000, Math.max(5000, displayPrice))}
-                onChange={(e) => setPurchasePriceUsd(convertRegionToUsd(Math.max(0, Number(e.target.value))))}
+                onChange={(e) => handlePurchasePriceChange(convertRegionToUsd(Math.max(0, Number(e.target.value))))}
                 className="odo-range telemetry-slider"
                 style={{
                   '--fill': `${((Math.min(120000, Math.max(5000, displayPrice)) - 5000) / (120000 - 5000)) * 100}%`,
@@ -728,7 +900,7 @@ export default function TcoCalculator({
                   min={0}
                   max={60000}
                   unitLabel={`${distanceUnit}/yr`}
-                  onChangeValue={(val) => setAnnualDistanceMiles(convertRegionToMiles(val))}
+                  onChangeValue={(val) => handleAnnualDistanceChange(convertRegionToMiles(val))}
                   inputClassName="w-20 text-right bg-transparent outline-none font-mono font-semibold text-base tabular-nums text-ink dark:text-zinc-50"
                 />
               </div>
@@ -739,7 +911,7 @@ export default function TcoCalculator({
                 max={30000}
                 step={500}
                 value={Math.min(30000, Math.max(2000, displayAnnualDist))}
-                onChange={(e) => setAnnualDistanceMiles(convertRegionToMiles(Math.max(0, Number(e.target.value))))}
+                onChange={(e) => handleAnnualDistanceChange(convertRegionToMiles(Math.max(0, Number(e.target.value))))}
                 className="odo-range telemetry-slider"
                 style={{
                   '--fill': `${((Math.min(30000, Math.max(2000, displayAnnualDist)) - 2000) / (30000 - 2000)) * 100}%`,
@@ -801,7 +973,7 @@ export default function TcoCalculator({
                 id="input-odometer"
                 type="number"
                 value={Math.round(odometerMiles)}
-                onChange={(e) => setOdometerMiles(Math.max(0, Number(e.target.value) || 0))}
+                onChange={(e) => handleOdometerChange(Math.max(0, Number(e.target.value) || 0))}
               />
             </div>
 
@@ -825,11 +997,11 @@ export default function TcoCalculator({
               assumptionsDrawerOpen={assumptionsDrawerOpen}
               setAssumptionsDrawerOpen={setAssumptionsDrawerOpen}
               displayOdometer={displayOdometer}
-              setOdometerMiles={setOdometerMiles}
+              setOdometerMiles={handleOdometerChange}
               drivingStyle={drivingStyle}
-              setDrivingStyle={setDrivingStyle}
+              setDrivingStyle={handleDrivingStyleChange}
               workshopTier={workshopTier}
-              setWorkshopTier={setWorkshopTier}
+              setWorkshopTier={handleWorkshopTierChange}
               activePreset={activePreset}
               displayEfficiency={displayEfficiency}
               setMpgUs={setMpgUs}
@@ -1003,6 +1175,24 @@ export default function TcoCalculator({
               setShowDossierModal(true);
             }}
           />
+
+          {typeof onNavigateToDealAnalyzer === 'function' && (
+            <div className="flex items-center justify-between gap-3 px-4 py-3 rounded-2xl border border-border/80 dark:border-zinc-800 bg-surface dark:bg-[#121215]">
+              <span className="text-xs font-sans text-muted dark:text-zinc-400">
+                Evaluating a used listing price?
+              </span>
+              <button
+                type="button"
+                data-testid="tco-deal-analyzer-link"
+                onClick={() => onNavigateToDealAnalyzer(isVehicleSelected ? activePreset.id : undefined)}
+                className="min-h-[44px] sm:min-h-[34px] inline-flex items-center gap-1.5 font-sans text-xs font-semibold text-[#183D22] dark:text-emerald-400 hover:underline shrink-0 cursor-pointer"
+              >
+                <Scale aria-hidden="true" className="w-3.5 h-3.5 shrink-0" />
+                <span>Analyze Listing Deal Score</span>
+                <ArrowRight aria-hidden="true" className="w-3.5 h-3.5 shrink-0" />
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
@@ -1109,6 +1299,23 @@ export default function TcoCalculator({
         />
       </div>
 
+      {/* Unified Vehicle Mileage Timeline (0-160k mi / 0-250k km) */}
+      {hasSelectedVehicle && (
+        <UnifiedVehicleTimeline
+          preset={activePreset}
+          odometerMiles={odometerMiles}
+        />
+      )}
+
+      {/* Smart Hybrid Give-to-Get Community Repair Invoices */}
+      {hasSelectedVehicle && (
+        <CommunityInvoicesPanel
+          preset={activePreset}
+          isSavedInGarage={isSavedInGarage}
+          onSaveToGarage={handleSaveToGarage}
+        />
+      )}
+
       {/* Concise 3-Metric TL;DR Verdict */}
       <TldrVerdictBox
         title="TL;DR Verdict"
@@ -1125,6 +1332,15 @@ export default function TcoCalculator({
         vehiclePriceFormatted={isVehicleSelected ? formatCurrency(purchasePriceUsd) : undefined}
         odometerMiles={isVehicleSelected ? odometerMiles : undefined}
         compact={true}
+      />
+
+      {/* Zero Dead-End Contextual Action Bridge */}
+      <ZeroDeadEndBridge
+        context="tco"
+        preset={hasSelectedVehicle ? activePreset : null}
+        onNavigateToCompare={onNavigateToCompare}
+        onNavigateToChecklist={onNavigateToChecklist}
+        onNavigateToCarFinder={onNavigateToCarFinder}
       />
 
       {/* Tucked Crawlable & Find-in-Page Searchable Editorial Methodology + Internal Links */}

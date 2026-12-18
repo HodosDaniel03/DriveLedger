@@ -152,6 +152,35 @@ export default function Footer({
               <span className="text-xs font-mono text-muted dark:text-zinc-400">
                 {MONETIZATION_CONFIG.contactEmail}
               </span>
+              <div
+                aria-label="DriveLedger social and video channels"
+                className="flex flex-wrap items-center gap-2 pt-1 text-xs font-sans text-muted dark:text-zinc-400"
+              >
+                <a
+                  href="https://www.youtube.com/@mydriveledger"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="rounded-lg border border-border/80 dark:border-zinc-800 bg-surface-subtle dark:bg-zinc-900 px-2.5 py-1 hover:text-ink dark:hover:text-zinc-100 transition-colors"
+                >
+                  YouTube Shorts
+                </a>
+                <a
+                  href="https://www.tiktok.com/@mydriveledger"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="rounded-lg border border-border/80 dark:border-zinc-800 bg-surface-subtle dark:bg-zinc-900 px-2.5 py-1 hover:text-ink dark:hover:text-zinc-100 transition-colors"
+                >
+                  TikTok
+                </a>
+                <a
+                  href="https://www.reddit.com/user/mydriveledger"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="rounded-lg border border-border/80 dark:border-zinc-800 bg-surface-subtle dark:bg-zinc-900 px-2.5 py-1 hover:text-ink dark:hover:text-zinc-100 transition-colors"
+                >
+                  Reddit Data
+                </a>
+              </div>
             </div>
 
             {/* Tools Col */}
@@ -189,8 +218,43 @@ export default function Footer({
                   </a>
                 </li>
                 <li>
+                  <a href="/car-finder" onClick={(e) => { e.preventDefault(); onSelectTab && onSelectTab('finder'); }} className="min-h-[44px] sm:min-h-0 inline-flex items-center hover:text-ink dark:hover:text-zinc-50 transition-colors">
+                    5-Step Car Finder Quiz
+                  </a>
+                </li>
+                <li>
                   <a href="/checklist" onClick={(e) => { e.preventDefault(); onSelectTab && onSelectTab('checklist'); }} className="min-h-[44px] sm:min-h-0 inline-flex items-center hover:text-ink dark:hover:text-zinc-50 transition-colors">
                     Pre-Purchase Inspection (PPI)
+                  </a>
+                </li>
+                <li>
+                  <a href="/quote-checker" onClick={(e) => { e.preventDefault(); onSelectTab && onSelectTab('quote'); }} className="min-h-[44px] sm:min-h-0 inline-flex items-center hover:text-ink dark:hover:text-zinc-50 transition-colors">
+                    Workshop Quote Checker
+                  </a>
+                </li>
+                <li>
+                  <a href="/budget-matcher" onClick={(e) => { e.preventDefault(); onSelectTab && onSelectTab('budget'); }} className="min-h-[44px] sm:min-h-0 inline-flex items-center hover:text-ink dark:hover:text-zinc-50 transition-colors">
+                    Budget &amp; Commute Matcher
+                  </a>
+                </li>
+                <li>
+                  <a href="/deal-analyzer" onClick={(e) => { e.preventDefault(); onSelectTab && onSelectTab('deal'); }} className="min-h-[44px] sm:min-h-0 inline-flex items-center hover:text-ink dark:hover:text-zinc-50 transition-colors">
+                    Listing Deal Score Analyzer
+                  </a>
+                </li>
+                <li>
+                  <a href="/vin-lookup" onClick={(e) => { e.preventDefault(); onSelectTab && onSelectTab('vin'); }} className="min-h-[44px] sm:min-h-0 inline-flex items-center hover:text-ink dark:hover:text-zinc-50 transition-colors">
+                    Free VIN &amp; Recall Lookup
+                  </a>
+                </li>
+                <li>
+                  <a href="/service-log" onClick={(e) => { e.preventDefault(); onSelectTab && onSelectTab('servicelog'); }} className="min-h-[44px] sm:min-h-0 inline-flex items-center hover:text-ink dark:hover:text-zinc-50 transition-colors">
+                    Digital Service Log
+                  </a>
+                </li>
+                <li>
+                  <a href="/studio" onClick={(e) => { e.preventDefault(); onSelectTab && onSelectTab('studio'); }} className="min-h-[44px] sm:min-h-0 inline-flex items-center hover:text-ink dark:hover:text-zinc-50 transition-colors">
+                    9:16 Shorts &amp; Reddit Studio
                   </a>
                 </li>
               </ul>
@@ -218,6 +282,21 @@ export default function Footer({
                 <li>
                   <a href="/contact" onClick={(e) => { e.preventDefault(); onSelectTab && onSelectTab('contact'); }} className="min-h-[44px] sm:min-h-0 inline-flex items-center hover:text-ink dark:hover:text-zinc-50 transition-colors">
                     Contact ({MONETIZATION_CONFIG.contactEmail})
+                  </a>
+                </li>
+                <li>
+                  <a href="/us" className="min-h-[44px] sm:min-h-0 inline-flex items-center hover:text-ink dark:hover:text-zinc-50 transition-colors">
+                    United States Edition ($ · mi)
+                  </a>
+                </li>
+                <li>
+                  <a href="/uk" className="min-h-[44px] sm:min-h-0 inline-flex items-center hover:text-ink dark:hover:text-zinc-50 transition-colors">
+                    United Kingdom Edition (£ · mi)
+                  </a>
+                </li>
+                <li>
+                  <a href="/eu" className="min-h-[44px] sm:min-h-0 inline-flex items-center hover:text-ink dark:hover:text-zinc-50 transition-colors">
+                    European Edition (€ · km)
                   </a>
                 </li>
               </ul>

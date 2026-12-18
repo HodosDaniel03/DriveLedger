@@ -74,9 +74,9 @@ export default function RiskMobileBottomSheet({
               </div>
               <span
                 className={`rounded-md border px-2.5 py-1 text-xs font-mono tabular-nums font-semibold shrink-0 ${
-                  reliabilityScore >= 70
+                  reliabilityScore >= 72
                     ? 'bg-emerald-50/80 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-400 border-emerald-200/80 dark:border-emerald-800/40'
-                    : reliabilityScore >= 40
+                    : reliabilityScore >= 48
                     ? 'bg-amber-50/80 dark:bg-amber-950/30 text-amber-800 dark:text-amber-400 border-amber-200/80 dark:border-amber-800/40'
                     : 'bg-rose-50/80 dark:bg-rose-950/30 text-rose-800 dark:text-rose-400 border-rose-200/80 dark:border-rose-800/40'
                 }`}

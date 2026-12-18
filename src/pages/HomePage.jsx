@@ -9,12 +9,14 @@ import {
   ChevronDown,
 } from 'lucide-react';
 import HeroVehicleFinder from '../components/home/HeroVehicleFinder';
+import GuidedJourneyBar from '../components/home/GuidedJourneyBar';
 import SubsystemGrid from '../components/home/SubsystemGrid';
 import ReviewsSection from '../components/home/ReviewsSection';
 import VehicleImageResolver from '../components/common/vehicle/VehicleImageResolver.jsx';
 import { VEHICLE_PRESETS, getPresetById } from '../data/vehiclePresets';
 import { generatePpiChecklist } from '../data/breakEvenAndPpi';
 import { useUnits } from '../context/UnitContext';
+import { useGarage } from '../context/GarageContext';
 import { GUIDES_DATA } from '../data/guidesData';
 import { RiskBadge } from '../components/common/OdometerPrimitives';
 import { BrandQuickJumpIndex } from '../components/seo/VehicleInternalLinks';
@@ -69,17 +71,25 @@ export default function HomePage({
   onNavigateToBlog,
   onNavigateToGuides,
   onNavigateToVehicles,
+  onNavigateToQuoteChecker,
+  onNavigateToBudgetMatcher,
+  onNavigateToDealAnalyzer,
+  onNavigateToVinLookup,
+  onNavigateToServiceLog,
+  onNavigateToCompare,
   onSelectGuide,
 }) {
   const { formatCurrency, formatDistance, formatEfficiency } = useUnits();
+  const garage = useGarage();
+  const resolvePreset = garage?.resolvePreset || getPresetById;
   const [selectedBodyStyle, setSelectedBodyStyle] = useState('all');
   const [activeHubTab, setActiveHubTab] = useState('why');
   const hubContainerRef = useRef(null);
 
   const isVehicleSelected = Boolean(hasSelectedVehicle && selectedPresetId);
   const activePreset = useMemo(
-    () => (isVehicleSelected ? getPresetById(selectedPresetId) : null),
-    [isVehicleSelected, selectedPresetId]
+    () => (isVehicleSelected ? resolvePreset(selectedPresetId) : null),
+    [isVehicleSelected, selectedPresetId, resolvePreset]
   );
 
   const previewPpiItems = useMemo(() => {
@@ -233,6 +243,19 @@ export default function HomePage({
         onNavigateToTco={onNavigateToTco}
         onNavigateToRisk={onNavigateToRisk}
         onNavigateToObd={onNavigateToObd}
+      />
+
+      {/* =====================================================================
+          SECTION 1.5: Guided 4-Card Intent Launcher
+         ===================================================================== */}
+      <GuidedJourneyBar
+        onNavigateToDealAnalyzer={onNavigateToDealAnalyzer}
+        onNavigateToChecklist={onNavigateToChecklist}
+        onNavigateToQuoteChecker={onNavigateToQuoteChecker}
+        onNavigateToObd={onNavigateToObd}
+        onNavigateToBudgetMatcher={onNavigateToBudgetMatcher}
+        onNavigateToVinLookup={onNavigateToVinLookup}
+        onNavigateToCompare={onNavigateToCompare}
       />
 
       {/* =====================================================================

@@ -65,7 +65,7 @@ export default function RiskVerdictCard({
       <div className="mt-4 flex flex-col sm:flex-row sm:items-center gap-5 pb-4">
         <div className="flex flex-col items-center justify-center shrink-0">
           {isVehicleSelected ? (
-            <RadialScoreGauge score={reliabilityScore} size={128} inverted={false} />
+            <RadialScoreGauge score={reliabilityScore} size={128} inverted={false} variant="reliability" />
           ) : (
             <div
               data-testid="risk-empty-gauge"

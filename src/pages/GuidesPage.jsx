@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { Card, PageHeader, Pill } from '../components/common/OdometerPrimitives';
 import VinCheckBanner from '../components/monetization/VinCheckBanner';
+import ZeroDeadEndBridge from '../components/common/ZeroDeadEndBridge';
 
 export default function GuidesPage({ activeSlug, onSelectGuide, onNavigateTab }) {
   const [searchQuery, setSearchQuery] = useState('');
@@ -383,6 +384,13 @@ export default function GuidesPage({ activeSlug, onSelectGuide, onNavigateTab })
           </Card>
         )}
 
+        <ZeroDeadEndBridge
+          context="guides"
+          onNavigateToCarFinder={() => onNavigateTab?.('finder')}
+          onNavigateToTco={() => onNavigateTab?.('tco')}
+          onNavigateToChecklist={() => onNavigateTab?.('checklist')}
+        />
+
         {/* Related Guides Footer */}
         {otherGuides.length > 0 && (
           <section className="space-y-4 border-t border-border/80 dark:border-zinc-800 pt-8">
@@ -561,6 +569,13 @@ export default function GuidesPage({ activeSlug, onSelectGuide, onNavigateTab })
           </button>
         </Card>
       )}
+
+      <ZeroDeadEndBridge
+        context="guides"
+        onNavigateToCarFinder={() => onNavigateTab?.('finder')}
+        onNavigateToTco={() => onNavigateTab?.('tco')}
+        onNavigateToChecklist={() => onNavigateTab?.('checklist')}
+      />
     </div>
   );
 }

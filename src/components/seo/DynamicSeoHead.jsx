@@ -5,21 +5,29 @@ import {
   MAINTENANCE_COMPONENTS,
   evaluateComponentHealth,
   calculateTcoProjection,
+  calculateReliabilityScore,
   filterComponentsForPowertrain,
   isPureElectric,
 } from '../../data/maintenanceData';
+import { getKnownIssuesForEngine } from '../../data/vehicles/index.js';
 import { FAQ_ITEMS } from '../../data/faqItems';
 import { MILEAGE_BRACKET_SLUGS } from '../../data/seoMatrixData';
 import { MONETIZATION_CONFIG } from '../../config/monetizationConfig';
 import { getRobotsDirectiveForPath } from '../../config/seoIndexingConfig';
 import { GUIDES_DATA } from '../../data/guidesData';
 import { LEGAL_POLICIES, resolveLegalPolicyKey } from '../../data/legalPolicies';
+import { useGarage } from '../../context/GarageContext';
 import { resolveVehiclePhotoUrl } from '../common/vehicle/VehicleImageResolver';
 import {
   BRAND_DIRECTORY,
   getBrandBySlug,
   computeBrandTelemetrySummary,
 } from '../../data/brandDirectory';
+import {
+  stripRegionPrefix,
+  buildRegionalPath,
+  formatRegionalCurrency,
+} from '../../data/regionalMarkets';
 
 const SITE_ORIGIN = `https://${MONETIZATION_CONFIG.domain}`;
 const DEFAULT_OG_IMAGE = `${SITE_ORIGIN}/og-image.png`;
@@ -32,6 +40,14 @@ const CANONICAL_TAB_PATHS = {
   obd: '/obd-estimator',
   compare: '/compare',
   checklist: '/checklist',
+  finder: '/car-finder',
+  quote: '/quote-checker',
+  budget: '/budget-matcher',
+  deal: '/deal-analyzer',
+  vin: '/vin-lookup',
+  servicelog: '/service-log',
+  studio: '/studio',
+  dossier: '/dossier',
   vehicles: '/vehicles',
   methodology: '/methodology',
   reviews: '/reviews',
@@ -39,6 +55,58 @@ const CANONICAL_TAB_PATHS = {
   guides: '/guides',
   about: '/about',
   contact: '/contact',
+};
+
+const SMART_TOOL_SEO_META = {
+  finder: {
+    canonicalPath: '/car-finder',
+    title: '5-Step Visual Car Finder & Reliability Matcher | DriveLedger',
+    description:
+      'Match your target budget, annual mileage, and city driving ratio against weighted engine reliability scores and 5-year ownership costs.',
+  },
+  quote: {
+    canonicalPath: '/quote-checker',
+    title: 'Workshop Quote Fairness Checker & Repair Benchmark | DriveLedger',
+    description:
+      'Verify mechanic repair invoices against independent parts costs and OEM flat-rate labor hours across US, UK, and EU workshops.',
+  },
+  budget: {
+    canonicalPath: '/budget-matcher',
+    title: 'Monthly Budget & Commute Car Matcher | DriveLedger',
+    description:
+      'Find reliable petrol, diesel, hybrid, and electric cars that fit your real all-in monthly budget, annual mileage, and urban commute profile.',
+  },
+  deal: {
+    canonicalPath: '/deal-analyzer',
+    title: 'Used Car Listing Deal Score & Red-Flag Analyzer | DriveLedger',
+    description:
+      'Score any used car listing against mileage-adjusted market value, seller maintenance claims, and expected upcoming repair reserves.',
+  },
+  vin: {
+    canonicalPath: '/vin-lookup',
+    title: 'Free 17-Char VIN Decoder & Open Recall Lookup | DriveLedger',
+    description:
+      'Decode 17-character VINs offline with ISO 3779 check-digit validation, WMI manufacturer identification, and live NHTSA recall checks.',
+  },
+  servicelog: {
+    canonicalPath: '/service-log',
+    title: 'Digital Service Log & Maintenance Sinking Fund | DriveLedger',
+    description:
+      'Track vehicle repairs, export CSV service histories and JSON backups, and forecast your monthly preventative maintenance sinking fund.',
+  },
+  studio: {
+    canonicalPath: '/studio',
+    title: '9:16 Shorts, TikTok & Reddit Telemetry Content Studio | DriveLedger',
+    description:
+      'Generate 1080x1920 vertical PNG telemetry slides, 45-second video scripts, and zero-spam Reddit Markdown data tables for any vehicle or OBD-II fault code.',
+  },
+  dossier: {
+    canonicalPath: '/service-log',
+    robots: 'noindex, follow',
+    title: 'Verified Seller Service Dossier & Engine Health Report | DriveLedger',
+    description:
+      'Inspect owner-recorded maintenance logs, weighted 0-100 powertrain reliability telemetry, and independent buyer provenance verification.',
+  },
 };
 
 /**
@@ -67,30 +135,34 @@ export function computePresetSeoTelemetry(preset) {
     residualCurve10Yr: safePreset.residualCurve10Yr,
   });
 
-  const physicalOdometerMiles = Math.max(38000, safePreset.defaultOdometerMiles || 58000);
+  const physicalOdometerMiles = Math.max(
+    0,
+    Number(safePreset.defaultOdometerMiles) >= 0 ? Number(safePreset.defaultOdometerMiles) : 45000
+  );
   const relevantComponents = filterComponentsForPowertrain(MAINTENANCE_COMPONENTS, safePreset);
 
-  const evaluated = relevantComponents.map((comp) =>
-    evaluateComponentHealth({
-      component: comp,
-      physicalOdometerMiles,
-      urbanTripSharePct: 45,
-      oilIntervalId: 'standard',
-      serviceHistoryId: 'verified',
-      transmissionId: safePreset.transmission || 'dct-dsg',
-      maintenanceWearFactor: safePreset.maintenanceWearFactor,
+  const evaluated = relevantComponents
+    .map((comp) => {
+      const health = evaluateComponentHealth({
+        component: comp,
+        physicalOdometerMiles,
+        urbanTripSharePct: 45,
+        oilIntervalId: 'standard',
+        serviceHistoryId: 'verified',
+        transmissionId: safePreset.transmission || 'dct-dsg',
+        vehicle: safePreset,
+      });
+      return health ? { ...comp, health } : null;
     })
-  );
+    .filter(Boolean);
 
-  let reliabilityScore = 75;
-  if (evaluated.length > 0) {
-    const avgWear = evaluated.reduce((acc, h) => acc + h.wearPctOfCritical, 0) / evaluated.length;
-    const criticalCount = evaluated.filter((h) => h.status === 'CRITICAL').length;
-    const warningCount = evaluated.filter((h) => h.status === 'WARNING').length;
-    const penalty = criticalCount * 14 + warningCount * 6;
-    const raw = 100 - avgWear * 0.45 - penalty;
-    reliabilityScore = Math.min(95, Math.max(18, Math.round(raw)));
-  }
+  const reliabilityScore = calculateReliabilityScore({
+    evaluatedComponents: evaluated,
+    vehicle: safePreset,
+    physicalOdometerMiles,
+    scheduleMode: 'preventative',
+    knownIssues: getKnownIssuesForEngine(safePreset.id),
+  });
 
   return {
     total5YrTcoUsd: tco.totalEconomicCostUsd,
@@ -153,6 +225,8 @@ export default function DynamicSeoHead({
   isNotFound = false,
   currentPath = null,
 }) {
+  const garage = useGarage();
+
   const resolvedLegalKey = useMemo(() => {
     if (activeLegalPolicy) {
       return resolveLegalPolicyKey(activeLegalPolicy);
@@ -167,15 +241,20 @@ export default function DynamicSeoHead({
   }, [activeLegalPolicy]);
 
   const preset = useMemo(
-    () => getPresetById(selectedPresetId) || VEHICLE_PRESETS[0],
-    [selectedPresetId]
+    () =>
+      (typeof garage?.resolvePreset === 'function' ? garage.resolvePreset(selectedPresetId) : null) ||
+      getPresetById(selectedPresetId) ||
+      VEHICLE_PRESETS[0],
+    [garage, selectedPresetId]
   );
 
   const secondaryPreset = useMemo(() => {
     if (!secondaryPresetId || secondaryPresetId === preset.id) return null;
-    const found = VEHICLE_PRESETS.find((p) => p.id === secondaryPresetId);
+    const found =
+      (typeof garage?.resolvePreset === 'function' ? garage.resolvePreset(secondaryPresetId) : null) ||
+      VEHICLE_PRESETS.find((p) => p.id === secondaryPresetId);
     return found || null;
-  }, [secondaryPresetId, preset.id]);
+  }, [garage, secondaryPresetId, preset.id]);
 
   const secondaryTelemetry = useMemo(
     () => (secondaryPreset ? computePresetSeoTelemetry(secondaryPreset) : null),
@@ -197,12 +276,16 @@ export default function DynamicSeoHead({
   const isVehicleSelected = useMemo(() => {
     if (hasSelectedVehicle || Boolean(activeMileageBracket)) return true;
     if (typeof window !== 'undefined' && window.location) {
+      const customList = Array.isArray(garage?.customVehicles) ? garage.customVehicles : [];
+      const hasMatchingVehicle = (seg) =>
+        VEHICLE_PRESETS.some((p) => p.id.toLowerCase() === seg) ||
+        customList.some((p) => p?.id && p.id.toLowerCase() === seg);
       const pathname = String(window.location.pathname || '');
       const cleanMatch = pathname.match(/^\/(?:tco|risk-matrix|checklist)\/([^/]+)(?:\/[^/]+)?\/?$/i);
       if (cleanMatch) {
         try {
           const seg = decodeURIComponent(cleanMatch[1]).toLowerCase();
-          if (VEHICLE_PRESETS.some((p) => p.id.toLowerCase() === seg)) return true;
+          if (hasMatchingVehicle(seg)) return true;
         } catch {
           // Malformed URI segment safely treated as unselected
         }
@@ -211,17 +294,17 @@ export default function DynamicSeoHead({
       if (obdMatch) {
         try {
           const seg = decodeURIComponent(obdMatch[1]).toLowerCase();
-          if (VEHICLE_PRESETS.some((p) => p.id.toLowerCase() === seg)) return true;
+          if (hasMatchingVehicle(seg)) return true;
         } catch {
           // Malformed URI segment safely treated as unselected
         }
       }
       const params = new URLSearchParams(window.location.search || '');
       const qPreset = params.get('preset') || params.get('presetA');
-      if (qPreset && VEHICLE_PRESETS.some((p) => p.id === qPreset)) return true;
+      if (qPreset && hasMatchingVehicle(qPreset.toLowerCase())) return true;
     }
     return false;
-  }, [hasSelectedVehicle, activeMileageBracket, activeTab, selectedPresetId, currentPath]);
+  }, [hasSelectedVehicle, activeMileageBracket, activeTab, selectedPresetId, currentPath, garage?.customVehicles]);
 
   const activeBrand = useMemo(
     () => (activeTab === 'vehicles' && activeBrandSlug ? getBrandBySlug(activeBrandSlug) : null),
@@ -305,12 +388,16 @@ export default function DynamicSeoHead({
     }
 
     if (activeTab === 'overview') {
+      const parsedOverview = stripRegionPrefix(currentPath);
+      const overviewCanonicalPath = parsedOverview.hasExplicitRegion
+        ? buildRegionalPath('/', parsedOverview.region)
+        : '/';
       return withImage({
         title: 'DriveLedger | Independent Car Ownership Cost, Reliability & OBD-II Platform',
         description:
           'Calculate real 5-year car ownership costs, depreciation curves, mileage failure risks, and fair OBD-II workshop repair prices across 179+ models.',
-        canonicalUrl: `${SITE_ORIGIN}/`,
-        canonicalPath: '/',
+        canonicalUrl: `${SITE_ORIGIN}${overviewCanonicalPath}`,
+        canonicalPath: overviewCanonicalPath,
         imageUrl: DEFAULT_OG_IMAGE,
       });
     }
@@ -369,19 +456,27 @@ export default function DynamicSeoHead({
     }
 
     if (activeTab === 'tco') {
+      const parsedTco = stripRegionPrefix(currentPath);
       if (!isVehicleSelected) {
+        const tcoRootPath = parsedTco.hasExplicitRegion
+          ? buildRegionalPath('/tco', parsedTco.region)
+          : '/tco';
         return withImage({
           title: '5-Year True Cost to Own (TCO) Calculator | DriveLedger',
           description:
             'Calculate 5-year ownership costs, non-linear depreciation curves, financing interest, fuel, insurance, and scheduled maintenance for any vehicle.',
-          canonicalUrl: `${SITE_ORIGIN}/tco`,
-          canonicalPath: '/tco',
+          canonicalUrl: `${SITE_ORIGIN}${tcoRootPath}`,
+          canonicalPath: tcoRootPath,
           imageUrl: DEFAULT_OG_IMAGE,
         });
       }
-      const canonicalPath = `/tco/${preset.id}`;
+      const effReg = parsedTco.hasExplicitRegion ? parsedTco.region : 'US';
+      const canonicalPath = parsedTco.hasExplicitRegion
+        ? buildRegionalPath(`/tco/${preset.id}`, parsedTco.region)
+        : `/tco/${preset.id}`;
+      const fmtTco = (usd) => formatRegionalCurrency(usd, effReg);
       const title = `${preset.name} 5-Year True Cost to Own & Depreciation | DriveLedger`;
-      const description = `${preset.name} (${preset.engineCode}) 5-year True Cost to Own is projected at $${telemetry.total5YrTcoUsd.toLocaleString()} ($${telemetry.monthlyTcoUsd}/mo or $${telemetry.costPerMileUsd}/mi), including $${telemetry.depreciation5YrUsd.toLocaleString()} non-linear depreciation and maintenance reserves.`;
+      const description = `${preset.name} (${preset.engineCode}) 5-year True Cost to Own is projected at ${fmtTco(telemetry.total5YrTcoUsd)} (${fmtTco(telemetry.monthlyTcoUsd)}/mo), including ${fmtTco(telemetry.depreciation5YrUsd)} non-linear depreciation and maintenance reserves.`;
       return withImage({
         title,
         description,
@@ -480,6 +575,18 @@ export default function DynamicSeoHead({
       });
     }
 
+    if (SMART_TOOL_SEO_META[activeTab]) {
+      const toolMeta = SMART_TOOL_SEO_META[activeTab];
+      return withImage({
+        title: toolMeta.title,
+        description: toolMeta.description,
+        canonicalUrl: `${SITE_ORIGIN}${toolMeta.canonicalPath}`,
+        canonicalPath: toolMeta.canonicalPath,
+        imageUrl: DEFAULT_OG_IMAGE,
+        robots: toolMeta.robots || 'index, follow',
+      });
+    }
+
     if (activeTab === 'methodology') {
       const canonicalPath = '/methodology';
       const title = 'Automotive Engineering & Cost Methodology | DriveLedger';
@@ -535,15 +642,22 @@ export default function DynamicSeoHead({
     }
 
     if (activeTab === 'vehicles') {
+      const parsedVeh = stripRegionPrefix(currentPath);
       if (activeBrand && activeBrandTelemetry) {
-        const canonicalPath = `/vehicles/${activeBrand.slug}`;
+        const brandEffRegion = parsedVeh.hasExplicitRegion
+          ? parsedVeh.region
+          : activeBrand.primaryRegion || 'US';
+        const fmtBrand = (usd) => formatRegionalCurrency(usd, brandEffRegion);
+        const canonicalPath = parsedVeh.hasExplicitRegion
+          ? buildRegionalPath(`/vehicles/${activeBrand.slug}`, parsedVeh.region)
+          : `/vehicles/${activeBrand.slug}`;
         const topModelNames = activeBrand.models
           .slice(0, 4)
           .map((m) => m.modelName || m.shortName || m.name)
           .filter((val, idx, arr) => val && arr.indexOf(val) === idx)
           .join(', ');
-        const title = `${activeBrand.name} Maintenance Cost (2026): Avg $${activeBrandTelemetry.avgAnnualMaintenanceUsd.toLocaleString()}/yr & 5-Yr TCO | DriveLedger`;
-        const description = `2026 ${activeBrand.name} maintenance costs average $${activeBrandTelemetry.avgAnnualMaintenanceUsd.toLocaleString()}/yr ($${activeBrandTelemetry.avg5YrMaintenanceUsd.toLocaleString()} over 5 yrs) with $${activeBrandTelemetry.avg5YrTcoUsd.toLocaleString()} avg 5-yr TCO. Compare ${topModelNames || `${activeBrand.modelCount} models`}, known failure risks & free TCO calculator.`;
+        const title = `${activeBrand.name} Maintenance Cost (2026): Avg ${fmtBrand(activeBrandTelemetry.avgAnnualMaintenanceUsd)}/yr & 5-Yr TCO | DriveLedger`;
+        const description = `2026 ${activeBrand.name} maintenance costs average ${fmtBrand(activeBrandTelemetry.avgAnnualMaintenanceUsd)}/yr (${fmtBrand(activeBrandTelemetry.avg5YrMaintenanceUsd)} over 5 yrs) with ${fmtBrand(activeBrandTelemetry.avg5YrTcoUsd)} avg 5-yr TCO. Compare ${topModelNames || `${activeBrand.modelCount} models`}, known failure risks & free TCO calculator.`;
         const brandHeroImage =
           resolveVehiclePhotoUrl({ vehicle: activeBrand.models[0] }) || DEFAULT_OG_IMAGE;
         return withImage({
@@ -554,7 +668,9 @@ export default function DynamicSeoHead({
           imageUrl: brandHeroImage,
         });
       }
-      const canonicalPath = '/vehicles';
+      const canonicalPath = parsedVeh.hasExplicitRegion
+        ? buildRegionalPath('/vehicles', parsedVeh.region)
+        : '/vehicles';
       const title = `All ${BRAND_DIRECTORY.length} Brands & ${VEHICLE_PRESETS.length} Benchmarked Vehicle Models | DriveLedger Directory`;
       const description =
         `Browse all ${BRAND_DIRECTORY.length} automotive manufacturers and ${VEHICLE_PRESETS.length} vehicle configurations. Direct links to dedicated brand hubs, 5-Year True Cost to Own calculators, Powertrain Risk Matrices, and Pre-Purchase Inspection checklists.`;
@@ -1154,7 +1270,20 @@ export default function DynamicSeoHead({
   const showSoftwareAppSchema =
     !isNotFound &&
     !resolvedLegalKey &&
-    ['overview', 'tco', 'risk', 'obd', 'compare', 'checklist', 'methodology'].includes(activeTab);
+    [
+      'overview',
+      'tco',
+      'risk',
+      'obd',
+      'compare',
+      'checklist',
+      'quote',
+      'budget',
+      'deal',
+      'vin',
+      'servicelog',
+      'methodology',
+    ].includes(activeTab);
 
   return (
     <>

@@ -1,17 +1,54 @@
 User-agent: *
 Allow: /
+Allow: /us
+Allow: /us/
+Allow: /uk
+Allow: /uk/
+Allow: /eu
+Allow: /eu/
 Allow: /tco
 Allow: /risk-matrix
 Allow: /obd-estimator
 Allow: /obd/
 Allow: /compare
 Allow: /checklist
+Allow: /car-finder
+Allow: /quote-checker
+Allow: /budget-matcher
+Allow: /deal-analyzer
+Allow: /vin-lookup
+Allow: /service-log
+Allow: /studio
 Allow: /vehicles
 Allow: /guides
 Allow: /about
 Allow: /contact
 Allow: /methodology
 Allow: /reviews
+Allow: /og/
 
-# Programmatic SEO query parameters allowed for vehicle presets and OBD-II fault codes
+# Explicit AI Search & Generative Engine Optimization (GEO) Crawler Access
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: GPTBot
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
 Sitemap: https://mydriveledger.com/sitemap.xml
+Sitemap: https://mydriveledger.com/sitemap-index.xml
+Sitemap: https://mydriveledger.com/sitemap-core.xml
+Sitemap: https://mydriveledger.com/sitemap-us.xml
+Sitemap: https://mydriveledger.com/sitemap-uk.xml
+Sitemap: https://mydriveledger.com/sitemap-eu.xml

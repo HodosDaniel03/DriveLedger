@@ -19,6 +19,7 @@ export const SITE_METADATA = {
 
 export const ADSENSE_CONFIG = {
   adsenseEnabled: false,
+  editorialGuidesOnly: true,
   publisherId: 'ca-pub-6581535125716295',
   slots: {
     topLeaderboard: '1111111111',
@@ -26,6 +27,19 @@ export const ADSENSE_CONFIG = {
     bottomStickyBanner: '3333333333',
   },
 };
+
+export const CARVERTICAL_EXCLUSIVE_VIN_PARTNER = true;
+
+export const BANNED_COMPETING_VIN_DOMAINS = Object.freeze([
+  'autodna.',
+  'carfax.',
+  'epicvin.',
+  'clearvin.',
+  'autocheck.com',
+  'bumper.com',
+  'vincheck.info',
+  'carvertical-competitor',
+]);
 
 export const ANALYTICS_CONFIG = {
   ga4MeasurementId: 'G-H29FZKM9HQ',
@@ -64,6 +78,8 @@ export function getCarVerticalUrl(vinOrPlate = '', placement = 'general') {
 export const affiliatePartners = {
   vinCheck: {
     name: 'carVertical',
+    enabled: true,
+    exclusiveCategory: true,
     baseUrl: CARVERTICAL_AFFILIATE_URL,
     buttonText: 'Check Vehicle VIN History',
     badgeText: 'Official History Report',
@@ -77,6 +93,7 @@ export const affiliatePartners = {
   },
   obdScanner: {
     name: 'OBD-II Diagnostic Hardware',
+    enabled: false,
     baseUrl: 'https://www.amazon.com/s?k=Bluetooth+OBD2+Scanner',
     affiliateParam: '',
     buttonText: 'Get Recommended OBD2 Scanner',
@@ -84,6 +101,7 @@ export const affiliatePartners = {
   },
   autoInsurance: {
     name: 'Insurance Comparison',
+    enabled: false,
     baseUrl: 'https://www.insurify.com/',
     affiliateParam: '',
     buttonText: 'Compare Insurance Rates',
@@ -91,6 +109,7 @@ export const affiliatePartners = {
   },
   partsLookup: {
     name: 'OEM Parts Catalog',
+    enabled: false,
     baseUrl: 'https://www.rockauto.com/',
     affiliateParam: '',
     buttonText: 'Check Replacement Part Prices',
@@ -148,6 +167,61 @@ export function isPlaceholderAffiliateParam(param) {
   const cleaned = String(param || '').trim();
   if (!cleaned) return true;
   return /YOUR_[A-Z0-9_-]+/i.test(cleaned);
+}
+
+/**
+ * Checks whether a given affiliate vertical is actively monetized and permitted to render on UI surfaces.
+ * - `vinCheck` (carVertical) is always active and strictly exclusive in the vehicle history category.
+ * - Non-competing verticals (`obdScanner`, `autoInsurance`, `partsLookup`) remain hidden (`enabled: false`)
+ *   until an approved affiliate parameter is configured and `enabled` is set to `true`.
+ */
+export function isPartnerSlotEnabled(partnerKey = 'vinCheck') {
+  const canonicalKey = resolvePartnerKey(partnerKey);
+  if (canonicalKey === 'vinCheck') {
+    return true;
+  }
+  const partner = affiliatePartners[canonicalKey];
+  if (!partner || partner.enabled !== true) {
+    return false;
+  }
+  return !isPlaceholderAffiliateParam(partner.affiliateParam);
+}
+
+/**
+ * Enforces contractual carVertical exclusivity across all configured partner URLs.
+ * Throws if any competing commercial VIN history domain is detected.
+ */
+export function assertCarVerticalExclusivity() {
+  const urlsToAudit = [
+    affiliatePartners.vinCheck?.baseUrl,
+    affiliatePartners.vinCheck?.liveAffiliateUrl,
+    ...Object.values(REGIONAL_PARTNER_URLS['vin-check'] || {}).map((r) => r?.href),
+    ...Object.values(affiliatePartners).map((p) => p?.baseUrl),
+    ...Object.values(REGIONAL_PARTNER_URLS).flatMap((group) =>
+      Object.values(group || {}).map((entry) => entry?.href)
+    ),
+  ].filter(Boolean);
+
+  for (const rawUrl of urlsToAudit) {
+    const lower = String(rawUrl).toLowerCase();
+    for (const banned of BANNED_COMPETING_VIN_DOMAINS) {
+      if (lower.includes(banned)) {
+        throw new Error(
+          `[Monetization Firewall] Competing VIN provider "${banned}" detected in URL "${rawUrl}". carVertical is strictly exclusive.`
+        );
+      }
+    }
+  }
+
+  for (const [reg, entry] of Object.entries(REGIONAL_PARTNER_URLS['vin-check'] || {})) {
+    if (!String(entry?.href || '').includes('carvertical.')) {
+      throw new Error(
+        `[Monetization Firewall] Regional VIN-check slot for ${reg} must point exclusively to carVertical.`
+      );
+    }
+  }
+
+  return true;
 }
 
 function appendTrackingParam(rawBaseUrl, affiliateParam, { skipPlaceholder = false } = {}) {

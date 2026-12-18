@@ -194,6 +194,12 @@ export const MAINTENANCE_COMPONENTS = [
       independent: [890, 1650],
       diyParts: [280, 560],
     },
+    preventativeCostsUsd: {
+      dealership: [1050, 1780],
+      independent: [640, 1080],
+    },
+    criticalityWeight: 1.0,
+    isPeriodicConsumable: false,
     laborHours: [5.5, 9.5],
     failureModeSummary:
       'Catastrophic piston-to-valve interference if belt teeth shear, wet belt delaminates into oil pickup strainer, or hydraulic chain tensioner ratchets past limit.',
@@ -224,6 +230,12 @@ export const MAINTENANCE_COMPONENTS = [
       independent: [1120, 2150],
       diyParts: [420, 980],
     },
+    preventativeCostsUsd: {
+      dealership: [460, 780],
+      independent: [270, 460],
+    },
+    criticalityWeight: 0.85,
+    isPeriodicConsumable: false,
     laborHours: [4.5, 8.5],
     failureModeSummary:
       'Dual-mass flywheel arc-spring bottoming, DSG/PDK mechatronic hydraulic accumulator micro-cracks, or torque converter lock-up clutch shudder.',
@@ -254,6 +266,12 @@ export const MAINTENANCE_COMPONENTS = [
       independent: [1180, 2450],
       diyParts: [450, 1250],
     },
+    preventativeCostsUsd: {
+      dealership: [380, 740],
+      independent: [220, 450],
+    },
+    criticalityWeight: 1.0,
+    isPeriodicConsumable: false,
     laborHours: [4.0, 8.0],
     failureModeSummary:
       'DPF monolith thermal runaway or ash plugging, EGR cooler soot-sludge restriction, AdBlue urea dosing valve crystallization, and injector nozzle coking.',
@@ -284,6 +302,12 @@ export const MAINTENANCE_COMPONENTS = [
       independent: [1150, 2300],
       diyParts: [520, 1180],
     },
+    preventativeCostsUsd: {
+      dealership: [310, 620],
+      independent: [180, 360],
+    },
+    criticalityWeight: 1.0,
+    isPeriodicConsumable: false,
     laborHours: [4.5, 7.5],
     failureModeSummary:
       'Turbocharger variable nozzle turbine (VNT) unison ring carbon sticking or wastegate pivot wear (P0299 underboost); HPFP roller tappet galling sending metallic swarf into fuel rails (P0087).',
@@ -314,6 +338,12 @@ export const MAINTENANCE_COMPONENTS = [
       independent: [780, 1520],
       diyParts: [310, 690],
     },
+    preventativeCostsUsd: {
+      dealership: [580, 1120],
+      independent: [340, 640],
+    },
+    criticalityWeight: 0.45,
+    isPeriodicConsumable: false,
     laborHours: [3.5, 6.5],
     failureModeSummary:
       'Fluid-filled hydro-bushing tearing on front thrust arms, strut top-mount bearing binding, and inner brake rotor surface delamination/corrosion.',
@@ -344,6 +374,12 @@ export const MAINTENANCE_COMPONENTS = [
       independent: [720, 1680],
       diyParts: [220, 640],
     },
+    preventativeCostsUsd: {
+      dealership: [340, 680],
+      independent: [200, 390],
+    },
+    criticalityWeight: 0.80,
+    isPeriodicConsumable: false,
     laborHours: [3.0, 6.0],
     failureModeSummary:
       'Multi-way thermal coolant valve (chiller actuator) step-motor stalling, auxiliary electric inverter pump impeller wear, or HV battery blowers clogging with cabin dust.',
@@ -374,6 +410,12 @@ export const MAINTENANCE_COMPONENTS = [
       independent: [650, 1250],
       diyParts: [190, 440],
     },
+    preventativeCostsUsd: {
+      dealership: [620, 1140],
+      independent: [360, 680],
+    },
+    criticalityWeight: 0.80,
+    isPeriodicConsumable: false,
     laborHours: [3.5, 6.0],
     failureModeSummary:
       'Crankcase PCV fluorosilicone diaphragm rupture causing unmetered vacuum air leak (P0171), heavy carbon stalagmites on intake valve stems causing cold-start misfires (P0300/P0301), and intake runner flap binding (P2015).',
@@ -404,6 +446,12 @@ export const MAINTENANCE_COMPONENTS = [
       independent: [2200, 5800],
       diyParts: [1200, 3200],
     },
+    preventativeCostsUsd: {
+      dealership: [290, 540],
+      independent: [170, 320],
+    },
+    criticalityWeight: 1.0,
+    isPeriodicConsumable: false,
     laborHours: [6.0, 14.0],
     failureModeSummary:
       'SEI layer growth, lithium plating under rapid DC charging, cathode transition metal dissolution, and pouch/prismatic cell delta-V imbalance.',
@@ -434,6 +482,12 @@ export const MAINTENANCE_COMPONENTS = [
       independent: [1100, 2200],
       diyParts: [450, 950],
     },
+    preventativeCostsUsd: {
+      dealership: [260, 490],
+      independent: [150, 290],
+    },
+    criticalityWeight: 0.95,
+    isPeriodicConsumable: false,
     laborHours: [3.5, 7.0],
     failureModeSummary:
       'ICCU primary circuit FET short-circuits, AC charge port thermocouple sensor drift, blown high-voltage pyrofuses, and 12V auxiliary DC-DC charging dropouts.',
@@ -464,6 +518,12 @@ export const MAINTENANCE_COMPONENTS = [
       independent: [850, 1850],
       diyParts: [320, 750],
     },
+    preventativeCostsUsd: {
+      dealership: [460, 880],
+      independent: [260, 510],
+    },
+    criticalityWeight: 0.80,
+    isPeriodicConsumable: false,
     laborHours: [4.0, 7.5],
     failureModeSummary:
       'Rotary multi-way coolant valve (Octovalve) step-motor sticking, electronic expansion valve (EXV) hunting, and heat pump refrigerant pressure sensor loss.',
@@ -494,6 +554,12 @@ export const MAINTENANCE_COMPONENTS = [
       independent: [190, 380],
       diyParts: [75, 160],
     },
+    preventativeCostsUsd: {
+      dealership: [280, 520],
+      independent: [160, 300],
+    },
+    criticalityWeight: 0.50,
+    isPeriodicConsumable: false,
     laborHours: [1.5, 3.0],
     failureModeSummary:
       'Helical gear tooth micro-pitting, intermediate shaft needle bearing whine, high-speed input seal weeping, and magnetic drain plug saturation.',
@@ -524,6 +590,12 @@ export const MAINTENANCE_COMPONENTS = [
       independent: [820, 1650],
       diyParts: [340, 720],
     },
+    preventativeCostsUsd: {
+      dealership: [620, 1180],
+      independent: [360, 690],
+    },
+    criticalityWeight: 0.45,
+    isPeriodicConsumable: false,
     laborHours: [3.5, 6.5],
     failureModeSummary:
       'Front upper/lower control arm hydro-bushing tears, ball joint knuckle creaking, stabilizer sway bar link play, and strut top-mount binding.',
@@ -554,6 +626,12 @@ export const MAINTENANCE_COMPONENTS = [
       independent: [680, 1350],
       diyParts: [520, 1050],
     },
+    preventativeCostsUsd: {
+      dealership: [340, 640],
+      independent: [240, 460],
+    },
+    criticalityWeight: 0.25,
+    isPeriodicConsumable: true,
     laborHours: [1.0, 2.0],
     failureModeSummary:
       'Accelerated inner-shoulder tread wear, uneven tire cupping, steering vibration from rapid dynamic unbalance, and degraded wet-weather hydroplaning resistance.',
@@ -584,6 +662,12 @@ export const MAINTENANCE_COMPONENTS = [
       independent: [340, 720],
       diyParts: [120, 290],
     },
+    preventativeCostsUsd: {
+      dealership: [260, 480],
+      independent: [150, 290],
+    },
+    criticalityWeight: 0.25,
+    isPeriodicConsumable: true,
     laborHours: [2.0, 4.0],
     failureModeSummary:
       'Brake caliper guide pin seizing, brake pad binding in rusted abutment clips, rotor swept-surface rust pitting, and reduced emergency stopping distance.',
@@ -662,13 +746,26 @@ export function evaluateComponentHealth(firstArg, ...rest) {
   // Apply oil multiplier weighted by component's oilSensitivity (0.0 for EV components)
   const effectiveOilMultiplier = 1 + (oilProfile.multiplier - 1) * (component.oilSensitivity ?? 0.5);
 
+  // Detect planetary power-split e-CVT full hybrids (zero clutches, zero DMF, zero steel belt)
+  const isPlanetaryEcvtHybrid =
+    (resolvedType === POWERTRAIN_TYPES.HEV || String(vehicle?.powertrain || '').toLowerCase() === 'hybrid') &&
+    (transmissionId === 'cvt-ecvt' || String(vehicle?.transmission || '').toLowerCase() === 'cvt-ecvt');
+
   // If evaluating drivetrain component, include transmission type urban factor
   const transMultiplier =
-    component.id === 'drivetrain-dmf-dsg' ? (transProfile.urbanWearFactor - 1) * urbanFraction * 0.4 + 1 : 1.0;
+    component.id === 'drivetrain-dmf-dsg'
+      ? isPlanetaryEcvtHybrid
+        ? 1 + 0.06 * urbanFraction
+        : (transProfile.urbanWearFactor - 1) * urbanFraction * 0.4 + 1
+      : 1.0;
 
   const rawVehicleWearFactor = Number(params?.maintenanceWearFactor ?? vehicle?.maintenanceWearFactor);
   const vehicleCostScale =
     Number.isFinite(rawVehicleWearFactor) && rawVehicleWearFactor > 0 ? rawVehicleWearFactor : 1.0;
+  const planetaryDrivetrainScale =
+    component.id === 'drivetrain-dmf-dsg' && isPlanetaryEcvtHybrid ? 0.35 : 1.0;
+  const effectiveCostScale = vehicleCostScale * planetaryDrivetrainScale;
+
   // Damped wear rate scaling so high-wear powertrains accumulate effective wear miles proportionally faster
   const vehicleWearMultiplier =
     Number.isFinite(rawVehicleWearFactor) && rawVehicleWearFactor > 0
@@ -680,19 +777,37 @@ export function evaluateComponentHealth(firstArg, ...rest) {
 
   const effectiveWearMiles = Math.round(odo * combinedMultiplier);
 
-  // Scale component repair cost ranges by vehicle maintenanceWearFactor when vehicle is provided
+  // Scale component repair & preventative cost ranges by vehicle maintenanceWearFactor when vehicle is provided
   const baseCosts = component.costsUsd || {};
   const scaledCostsUsd = {
     dealership: baseCosts.dealership
-      ? [Math.round(baseCosts.dealership[0] * vehicleCostScale), Math.round(baseCosts.dealership[1] * vehicleCostScale)]
+      ? [Math.round(baseCosts.dealership[0] * effectiveCostScale), Math.round(baseCosts.dealership[1] * effectiveCostScale)]
       : [0, 0],
     independent: baseCosts.independent
-      ? [Math.round(baseCosts.independent[0] * vehicleCostScale), Math.round(baseCosts.independent[1] * vehicleCostScale)]
+      ? [Math.round(baseCosts.independent[0] * effectiveCostScale), Math.round(baseCosts.independent[1] * effectiveCostScale)]
       : [0, 0],
     diyParts: baseCosts.diyParts
-      ? [Math.round(baseCosts.diyParts[0] * vehicleCostScale), Math.round(baseCosts.diyParts[1] * vehicleCostScale)]
+      ? [Math.round(baseCosts.diyParts[0] * effectiveCostScale), Math.round(baseCosts.diyParts[1] * effectiveCostScale)]
       : [0, 0],
   };
+
+  const basePrevCosts = component.preventativeCostsUsd || null;
+  const scaledPreventativeCostsUsd = basePrevCosts
+    ? {
+        dealership: basePrevCosts.dealership
+          ? [
+              Math.round(basePrevCosts.dealership[0] * effectiveCostScale),
+              Math.round(basePrevCosts.dealership[1] * effectiveCostScale),
+            ]
+          : scaledCostsUsd.dealership,
+        independent: basePrevCosts.independent
+          ? [
+              Math.round(basePrevCosts.independent[0] * effectiveCostScale),
+              Math.round(basePrevCosts.independent[1] * effectiveCostScale),
+            ]
+          : scaledCostsUsd.independent,
+      }
+    : null;
 
   // Calculate wear percentage monotonically relative to critical limit and service interval
   const cycleMiles = effectiveWearMiles;
@@ -713,12 +828,21 @@ export function evaluateComponentHealth(firstArg, ...rest) {
       ? Math.max(1, Math.round((cycleMiles - serviceThresholdMiles) / combinedMultiplier))
       : 0;
 
+  // Cyclic wear percentage for periodic consumables (e.g. tires, brake rotor de-glazing)
+  const cyclicEffectiveMiles = component.isPeriodicConsumable
+    ? cycleMiles % Math.max(1, serviceThresholdMiles)
+    : cycleMiles;
+  const cyclicWearPct = component.isPeriodicConsumable
+    ? Math.min(82, Math.round((cyclicEffectiveMiles / Math.max(1, serviceThresholdMiles)) * 75))
+    : wearPctOfCritical;
+
+  // 3-tier status: separate Preventative Service Window (WARNING) from Critical Failure Danger Zone (CRITICAL)
   let status = 'OPTIMAL';
   let statusBadgeText = 'OPTIMAL';
-  if (cycleMiles >= component.serviceIntervalMiles * 0.98 || wearPctOfCritical >= 82) {
+  if (cycleMiles >= component.criticalLimitMiles * 0.90 || wearPctOfCritical >= 90) {
     status = 'CRITICAL';
     statusBadgeText = 'IMMINENT FAILURE RISK';
-  } else if (cycleMiles >= component.serviceIntervalMiles * 0.72 || wearPctOfCritical >= 60) {
+  } else if (cycleMiles >= serviceThresholdMiles * 0.82 || wearPctOfCritical >= 65) {
     status = 'WARNING';
     statusBadgeText = 'SERVICE WINDOW APPROACHING';
   }
@@ -728,10 +852,13 @@ export function evaluateComponentHealth(firstArg, ...rest) {
     physicalOdometerMiles: odo,
     effectiveWearMiles,
     cycleMiles,
+    cyclicWearPct,
+    isPlanetaryEcvtHybrid,
     combinedMultiplier: +combinedMultiplier.toFixed(2),
     urbanMultiplier: +urbanMultiplier.toFixed(2),
     maintenanceWearFactor: +vehicleCostScale.toFixed(2),
     scaledCostsUsd,
+    scaledPreventativeCostsUsd,
     wearPctOfCritical,
     remainingLifespanPct,
     remainingPhysicalMiles,
@@ -853,6 +980,7 @@ export function calculateMaintenanceReserve({
   annualDistanceMiles = 12000,
   maintenanceWearFactor,
   vehicle,
+  scheduleMode,
 } = {}) {
   const annualDist = Math.max(500, Number(annualDistanceMiles) || 12000);
   const annualMileageScale = Math.min(2.5, Math.max(0.25, annualDist / 12000));
@@ -860,10 +988,18 @@ export function calculateMaintenanceReserve({
   const hasExplicitWear = Number.isFinite(Number(rawWearFactor)) && Number(rawWearFactor) > 0;
   const wearScale = hasExplicitWear ? Number(rawWearFactor) : 1.0;
   const list = Array.isArray(evaluatedComponents) ? evaluatedComponents : [];
+  const hasExplicitSchedule = scheduleMode === 'preventative' || scheduleMode === 'oem';
   let reserve = 0;
+
+  const resolvedVehicleType = vehicle ? resolvePowertrainType(vehicle) : null;
+  const isPlanetaryVehicle =
+    (resolvedVehicleType === POWERTRAIN_TYPES.HEV || String(vehicle?.powertrain || '').toLowerCase() === 'hybrid') &&
+    String(vehicle?.transmission || '').toLowerCase() === 'cvt-ecvt';
 
   for (const item of list) {
     if (!item) continue;
+    const planetaryScale =
+      item.id === 'drivetrain-dmf-dsg' && (item.health?.isPlanetaryEcvtHybrid || isPlanetaryVehicle) ? 0.35 : 1.0;
     const usePreScaled = !hasExplicitWear && Boolean(item.health?.scaledCostsUsd);
     const sourceCosts = usePreScaled ? item.health.scaledCostsUsd : item.costsUsd;
     const costRange = workshopTier === 'dealership'
@@ -871,33 +1007,401 @@ export function calculateMaintenanceReserve({
       : sourceCosts?.independent || [0, 0];
     const c0 = Number(costRange[0]) || 0;
     const c1 = Number(costRange[1]) || 0;
-    const avgCost = ((c0 + c1) / 2) * (usePreScaled ? 1.0 : wearScale);
+    const overhaulAvgCost = ((c0 + c1) / 2) * (usePreScaled ? 1.0 : wearScale * planetaryScale);
 
-    if (avgCost <= 0) continue;
+    if (overhaulAvgCost <= 0) continue;
 
+    // Schedule-aware preventative vs. failure-overhaul reserve modeling when scheduleMode is specified
+    if (hasExplicitSchedule && (item.preventativeCostsUsd || item.health?.scaledPreventativeCostsUsd)) {
+      const usePrevPreScaled = !hasExplicitWear && Boolean(item.health?.scaledPreventativeCostsUsd);
+      const prevSource = usePrevPreScaled
+        ? item.health.scaledPreventativeCostsUsd
+        : item.preventativeCostsUsd || item.costsUsd;
+      const prevRange = workshopTier === 'dealership'
+        ? prevSource?.dealership || costRange
+        : prevSource?.independent || costRange;
+      const p0 = Number(prevRange[0]) || 0;
+      const p1 = Number(prevRange[1]) || 0;
+      const prevAvgCost = ((p0 + p1) / 2) * (usePrevPreScaled ? 1.0 : wearScale * planetaryScale);
+
+      if (item.isRecentlyServiced) {
+        reserve += prevAvgCost * 0.08 * annualMileageScale;
+        continue;
+      }
+
+      const status = item.health?.status;
+      const effMiles = Number(item.health?.effectiveWearMiles) || 0;
+      const mult = Number(item.health?.combinedMultiplier) || 1.0;
+      const projectedEffectiveWear = effMiles + annualDist * mult;
+      const interval = Number(item.serviceIntervalMiles) || 60000;
+
+      let itemReserve = 0;
+      if (scheduleMode === 'preventative') {
+        if (status === 'CRITICAL') {
+          // Overdue into failure risk window: preventative service + weighted failure contingency
+          itemReserve = (prevAvgCost * 0.55 + overhaulAvgCost * 0.38) * annualMileageScale;
+        } else if (status === 'WARNING') {
+          // Inside preventative service window: budget upcoming preventative service
+          itemReserve = prevAvgCost * 0.72 * annualMileageScale;
+        } else if (projectedEffectiveWear >= interval * 0.75) {
+          itemReserve = prevAvgCost * 0.34 * annualMileageScale;
+        } else {
+          itemReserve = prevAvgCost * 0.14 * annualMileageScale;
+        }
+      } else {
+        // OEM schedule mode: skipped preventative intervals shift risk directly toward component overhaul
+        const wearPct = Number(item.health?.wearPctOfCritical) || 0;
+        const deferralExposure = Math.min(1.0, Math.max(0.22, wearPct / 95));
+        if (status === 'CRITICAL') {
+          itemReserve = overhaulAvgCost * 0.78 * annualMileageScale;
+        } else if (status === 'WARNING') {
+          itemReserve = (prevAvgCost * 0.35 + overhaulAvgCost * 0.42 * deferralExposure) * annualMileageScale;
+        } else if (projectedEffectiveWear >= interval * 0.72) {
+          itemReserve = (prevAvgCost * 0.25 + overhaulAvgCost * 0.22 * deferralExposure) * annualMileageScale;
+        } else {
+          itemReserve = (prevAvgCost * 0.14 + overhaulAvgCost * 0.10 * deferralExposure) * annualMileageScale;
+        }
+      }
+
+      reserve += Math.min(overhaulAvgCost * 1.25, itemReserve);
+      continue;
+    }
+
+    // Legacy / raw component reserve formula (100% compatible with synthetic component unit tests)
     let itemReserve = 0;
     const status = item.health?.status;
 
     if (status === 'CRITICAL') {
-      itemReserve = avgCost * 0.75 * annualMileageScale;
+      itemReserve = overhaulAvgCost * 0.75 * annualMileageScale;
     } else if (status === 'WARNING') {
-      itemReserve = avgCost * 0.35 * annualMileageScale;
+      itemReserve = overhaulAvgCost * 0.35 * annualMileageScale;
     } else {
       const projectedEffectiveWear =
         (Number(item.health?.effectiveWearMiles) || 0) +
         annualDist * (Number(item.health?.combinedMultiplier) || 1.0);
       const interval = Number(item.serviceIntervalMiles) || 60000;
       if (projectedEffectiveWear >= interval * 0.72) {
-        itemReserve = avgCost * 0.22 * annualMileageScale;
+        itemReserve = overhaulAvgCost * 0.22 * annualMileageScale;
       } else {
-        itemReserve = avgCost * 0.10 * annualMileageScale;
+        itemReserve = overhaulAvgCost * 0.10 * annualMileageScale;
       }
     }
 
-    reserve += Math.min(avgCost * 1.25, itemReserve);
+    reserve += Math.min(overhaulAvgCost * 1.25, itemReserve);
   }
 
   return Math.round(reserve);
+}
+
+/**
+ * Mileage-proportional OEM schedule score deduction:
+ * Low mileage (under warranty / fresh factory fill) incurs a mild 4-7 pt deduction,
+ * escalating smoothly to 22-25 pts as deferred "lifetime" fluids and extended oil drains accumulate past 60k-105k miles.
+ */
+export function calculateOemScoreDeduction(physicalOdometerMiles, scheduleMode = 'oem') {
+  if (scheduleMode !== 'oem') return 0;
+  const odo = Math.max(0, Number(physicalOdometerMiles) || 0);
+  return Math.min(25, Math.max(4, Math.round(4 + Math.min(1, odo / 100000) * 21)));
+}
+
+/**
+ * Unified 3-tier verdict mapping for 0-100 Engineering Reliability Score.
+ */
+export function getReliabilityVerdict(score) {
+  const s = Number.isFinite(Number(score)) ? Math.round(Number(score)) : 75;
+  if (s >= 72) {
+    return {
+      tier: 'low',
+      tone: 'good',
+      gaugeLabel: 'Strong Health',
+      badgeLabel: 'Reliable',
+    };
+  }
+  if (s >= 48) {
+    return {
+      tier: 'moderate',
+      tone: 'fair',
+      gaugeLabel: 'Service Soon',
+      badgeLabel: 'Monitor',
+    };
+  }
+  return {
+    tier: 'critical',
+    tone: 'poor',
+    gaugeLabel: 'High Risk',
+    badgeLabel: 'High Risk',
+  };
+}
+
+/**
+ * Central Single-Source-of-Truth 0-100 Engineering Reliability Score calculator.
+ * Combines:
+ *  1. Inherent powertrain & marque engineering durability (maintenanceWearFactor, rating, mileage-window knownIssues)
+ *  2. Criticality-weighted, count-independent component wear & status penalties (with periodic consumable cycling & true serviced reset)
+ *  3. Mileage-proportional OEM schedule deferral penalty & verified milestone credits
+ */
+export function calculateReliabilityScore({
+  evaluatedComponents = [],
+  vehicle = null,
+  physicalOdometerMiles,
+  scheduleMode = 'preventative',
+  knownIssues = null,
+  extraMilestoneBonusPts = 0,
+} = {}) {
+  const list = Array.isArray(evaluatedComponents) ? evaluatedComponents.filter(Boolean) : [];
+  const odo = Math.max(
+    0,
+    Number(
+      physicalOdometerMiles ??
+        list[0]?.health?.physicalOdometerMiles ??
+        vehicle?.defaultOdometerMiles ??
+        50000
+    ) || 0
+  );
+
+  // 1. Inherent powertrain & model baseline (anchored around 95 for a standard 1.0x wear-factor architecture at 0 miles)
+  const rawWearFactor = Number(vehicle?.maintenanceWearFactor);
+  const wearFactor =
+    Number.isFinite(rawWearFactor) && rawWearFactor > 0
+      ? Math.min(2.2, Math.max(0.55, rawWearFactor))
+      : 1.0;
+
+  const wearFactorAdj =
+    wearFactor <= 1.0
+      ? (1.0 - wearFactor) * 22 // up to +6.2 pts for ultra-low-wear Toyota HSD / EV (0.72)
+      : -(wearFactor - 1.0) * 34; // -5.1 pts for 1.15 TDI, -22.1 pts for 1.65 PureTech, -27.2 pts for 1.80 SkyActiv-D
+
+  const rawRating = Number(vehicle?.rating);
+  const ratingAdj = Number.isFinite(rawRating)
+    ? Math.min(3.5, Math.max(-7.5, (rawRating - 4.5) * 4.8))
+    : 0;
+
+  // Mileage-window known defect adjustment
+  let defectAdj = 0;
+  const odoKm = odo * 1.609344;
+  const issuesList = Array.isArray(knownIssues)
+    ? knownIssues
+    : Array.isArray(vehicle?.knownIssues)
+    ? vehicle.knownIssues
+    : null;
+
+  if (issuesList && issuesList.length > 0) {
+    let issuePenalty = 0;
+    for (const issue of issuesList) {
+      if (!issue) continue;
+      const minKm = Number(issue.criticalMileage?.minKm) || 0;
+      const maxKm = Number(issue.criticalMileage?.maxKm) || 250000;
+      const sev = String(issue.severity || 'medium').toLowerCase();
+      const sevWeight = sev === 'critical' ? 2.6 : sev === 'high' ? 1.4 : sev === 'medium' ? 0.6 : 0.2;
+      if (odoKm >= minKm * 0.90 && odoKm <= maxKm * 1.15) {
+        issuePenalty += sevWeight;
+      } else if (odoKm > maxKm * 1.15) {
+        issuePenalty += sevWeight * 0.65;
+      }
+    }
+    defectAdj = -Math.min(7.5, issuePenalty);
+  } else {
+    const tag = String(vehicle?.criticalDefectTag || '');
+    if (tag.includes('🚨')) {
+      defectAdj = odo >= 30000 ? -4.5 : -2.5;
+    } else if (tag.includes('✅')) {
+      defectAdj = 1.5;
+    } else if (tag.includes('⚠️') && odo >= 45000) {
+      defectAdj = -1.5;
+    }
+  }
+
+  const inherentBase = 98 + wearFactorAdj + ratingAdj + defectAdj;
+
+  if (list.length === 0) {
+    const oemDed = calculateOemScoreDeduction(odo, scheduleMode);
+    return Math.min(95, Math.max(18, Math.round(inherentBase - 12 - oemDed)));
+  }
+
+  // 2. Criticality-weighted, count-independent component wear & status risk
+  const resolvedVehicleType = vehicle ? resolvePowertrainType(vehicle) : null;
+  const isPlanetaryVehicle =
+    (resolvedVehicleType === POWERTRAIN_TYPES.HEV || String(vehicle?.powertrain || '').toLowerCase() === 'hybrid') &&
+    String(vehicle?.transmission || '').toLowerCase() === 'cvt-ecvt';
+
+  let totalWeight = 0;
+  let weightedWearSum = 0;
+  let weightedStatusPenaltySum = 0;
+
+  for (const item of list) {
+    const health = item.health || item;
+    let weight = Number(item.criticalityWeight);
+    if (!Number.isFinite(weight) || weight <= 0) {
+      weight = item.isPeriodicConsumable ? 0.25 : 0.85;
+    }
+    if (item.id === 'drivetrain-dmf-dsg' && (health?.isPlanetaryEcvtHybrid || isPlanetaryVehicle)) {
+      weight = 0.30;
+    }
+
+    totalWeight += weight;
+
+    if (item.isRecentlyServiced) {
+      // Verified recent servicing resets assembly wear contribution and clears status penalty
+      weightedWearSum += weight * 12;
+      continue;
+    }
+
+    const effectiveItemWear = item.isPeriodicConsumable
+      ? Number(health?.cyclicWearPct ?? Math.min(72, Number(health?.wearPctOfCritical) || 0))
+      : Number(health?.wearPctOfCritical) || 0;
+
+    weightedWearSum += weight * effectiveItemWear;
+
+    const status = health?.status || 'OPTIMAL';
+    if (status === 'CRITICAL') {
+      weightedStatusPenaltySum += weight * 18;
+    } else if (status === 'WARNING') {
+      weightedStatusPenaltySum += weight * 3.8;
+    }
+  }
+
+  const safeTotalWeight = totalWeight > 0 ? totalWeight : 1;
+  const avgWeightedWear = weightedWearSum / safeTotalWeight;
+  const normalizedStatusPenalty = (weightedStatusPenaltySum / safeTotalWeight) * 1.35;
+
+  // Two-slope wear curve: gentle break-in up to 40% wear, steeper past 40%
+  const wearDeduction =
+    avgWeightedWear <= 40
+      ? avgWeightedWear * 0.18
+      : 7.2 + (avgWeightedWear - 40) * 0.42;
+
+  // 3. Schedule protocol deduction & extra routine milestone credits
+  const oemDeduction = calculateOemScoreDeduction(odo, scheduleMode);
+  const milestoneBonus = Math.min(8, Math.max(0, Number(extraMilestoneBonusPts) || 0));
+
+  const rawScore = inherentBase - wearDeduction - normalizedStatusPenalty - oemDeduction + milestoneBonus;
+  return Math.min(95, Math.max(18, Math.round(Number.isFinite(rawScore) ? rawScore : 75)));
+}
+
+/**
+ * Unified 3-tier verdict mapping for 0-100 TCO Ownership Value Score.
+ */
+export function getOwnershipValueVerdict(score) {
+  const s = Number.isFinite(Number(score)) ? Math.round(Number(score)) : 72;
+  if (s >= 75) {
+    return {
+      text: 'Great Long-Term Value',
+      badgeClass:
+        'bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800/40',
+      barClass: 'bg-emerald-600 dark:bg-emerald-500',
+    };
+  }
+  if (s >= 60) {
+    return {
+      text: 'Average Ownership Cost',
+      badgeClass:
+        'bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-800/40',
+      barClass: 'bg-amber-500 dark:bg-amber-400',
+    };
+  }
+  return {
+    text: 'High Depreciation / Repair Risk',
+    badgeClass:
+      'bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-400 border-rose-200 dark:border-rose-800/40',
+    barClass: 'bg-rose-600 dark:bg-rose-500',
+  };
+}
+
+/**
+ * Continuous 4-Pillar 0-100 TCO Ownership Value Score calculator:
+ *  1. Cost Efficiency (38 pts): absolute cost-per-mile economy + monthly TCO vs. segment/price benchmark
+ *  2. Value Retention (24 pts): horizon-normalized resale retention (tco.finalRetentionPct)
+ *  3. Mechanical Reliability & Maintenance Burden (24 pts): reliability score + per-mile maintenance drag
+ *  4. Financing & Equity Health (14 pts): interest share & negative-equity ("underwater") exposure
+ */
+export function calculateOwnershipValueScore({
+  tco,
+  vehicle = null,
+  purchasePriceUsd,
+  odometerMiles,
+  annualDistanceMiles = 12000,
+  horizonYears = 5,
+  reliabilityScore,
+} = {}) {
+  if (!tco || typeof tco !== 'object') return 72;
+
+  const price = Math.max(
+    1500,
+    Number(purchasePriceUsd ?? vehicle?.purchasePriceUsd ?? 30000) || 30000
+  );
+  const benchmarkPrice = Math.max(
+    1500,
+    Number(vehicle?.purchasePriceUsd ?? price) || price
+  );
+  const annualMi = Math.max(0, Number(annualDistanceMiles ?? vehicle?.annualDistanceMiles ?? 12000) || 0);
+  const years = Math.min(10, Math.max(1, Number(horizonYears) || 5));
+  const monthlyTco = Math.max(0, Number(tco.monthlyEconomicCostUsd) || 0);
+  const cpm = Math.max(0, Number(tco.costPerMileUsd) || 0);
+
+  // Pillar 1: Cost Efficiency (0..38 pts) — 24 pts segment-relative + 14 pts absolute economy
+  const absEconomyPts =
+    annualMi > 500
+      ? Math.min(14, Math.max(2, 14 - (Math.max(0, cpm - 0.34) / 0.72) * 12))
+      : Math.min(14, Math.max(2, 14 - (Math.max(0, monthlyTco - 290) / 880) * 12));
+
+  const mileageElasticity = 0.65 + 0.35 * (Math.max(4000, annualMi) / 12000);
+  const expectedSegmentMonthly = (245 + benchmarkPrice * 0.0158) * mileageElasticity;
+  const monthlyRatio = monthlyTco / Math.max(250, expectedSegmentMonthly); // 1.0 = on segment median
+  const relSegmentPts = Math.min(24, Math.max(3, 17.5 + (1.0 - monthlyRatio) * 24));
+  const costEfficiencyPts = absEconomyPts + relSegmentPts;
+
+  // Pillar 2: Horizon-normalized Value Retention (0..24 pts) — reads tco.finalRetentionPct (fixing undefined preset bug)
+  const retentionPct = Number.isFinite(Number(tco.finalRetentionPct))
+    ? Number(tco.finalRetentionPct)
+    : 40;
+  const expectedStdRetentionPct = 100 * Math.pow(0.825, years); // ~38.2% at 5 years on used-car baseline
+  const retentionDelta = retentionPct - expectedStdRetentionPct;
+  const retentionPts = Math.min(24, Math.max(3, 14 + retentionDelta * 0.52));
+
+  // Pillar 3: Mechanical Reliability & Maintenance Burden (0..24 pts)
+  let resolvedRelScore = Number(reliabilityScore);
+  if (!Number.isFinite(resolvedRelScore)) {
+    const odo = Math.max(0, Number(odometerMiles ?? vehicle?.defaultOdometerMiles ?? 45000) || 0);
+    const comps = vehicle
+      ? filterComponentsForPowertrain(MAINTENANCE_COMPONENTS, vehicle).map((comp) => ({
+          ...comp,
+          health: evaluateComponentHealth({
+            component: comp,
+            physicalOdometerMiles: odo,
+            urbanTripSharePct: 45,
+            oilIntervalId: 'standard',
+            serviceHistoryId: 'verified',
+            transmissionId: vehicle.transmission || 'torque-converter',
+            vehicle,
+          }),
+        }))
+      : [];
+    resolvedRelScore = calculateReliabilityScore({
+      evaluatedComponents: comps,
+      vehicle,
+      physicalOdometerMiles: odo,
+      scheduleMode: 'preventative',
+    });
+  }
+
+  const reliabilityPts = Math.min(16, Math.max(2, ((resolvedRelScore - 20) / 72) * 16));
+  const totalDist = Math.max(3000, Number(tco.totalDistanceMiles) || annualMi * years || 60000);
+  const maintPerMile = (Number(tco.totalMaintenanceUsd) || 0) / totalDist;
+  const maintBurdenPts = Math.min(8, Math.max(1, 8 - Math.max(0, maintPerMile - 0.045) / 0.16 * 7));
+
+  // Pillar 4: Financing & Equity Health (0..14 pts)
+  const totalEcon = Math.max(1, Number(tco.totalEconomicCostUsd) || 1);
+  const interestShare = Math.max(0, (Number(tco.totalInterestUsd) || 0) / totalEcon);
+  let financePts = 14 - Math.min(7, interestShare * 32);
+  if (tco.hasUnderwaterEquity) {
+    const underwaterYrs = Array.isArray(tco.underwaterYears) ? tco.underwaterYears.length : 1;
+    const peakNegRatio = (Number(tco.maxUnderwaterEquityUsd) || 0) / Math.max(5000, price);
+    financePts -= Math.min(5.5, underwaterYrs * 0.9 + peakNegRatio * 10);
+  }
+  financePts = Math.min(14, Math.max(2, financePts));
+
+  const rawTotal = costEfficiencyPts + retentionPts + reliabilityPts + maintBurdenPts + financePts;
+  return Math.min(96, Math.max(25, Math.round(Number.isFinite(rawTotal) ? rawTotal : 72)));
 }
 
 /**

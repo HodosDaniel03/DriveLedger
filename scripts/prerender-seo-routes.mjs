@@ -17,6 +17,18 @@ import {
   computeBrandTelemetrySummary,
   slugifyBrandName,
 } from '../src/data/brandDirectory.js';
+import {
+  SUPPORTED_REGIONS,
+  REGION_SEO_CONFIG,
+  formatRegionalCurrency,
+  buildRegionalPath,
+  isBrandAvailableInRegion,
+  isPresetAvailableInRegion,
+} from '../src/data/regionalMarkets.js';
+import {
+  resolveEdgeSeoDocument,
+  applyEdgeSsrToTemplate,
+} from '../src/seo/regionalSsrEngine.js';
 import { GUIDES_DATA } from '../src/data/guidesData.js';
 import {
   generateFullVehicleObdMatrix,
@@ -31,6 +43,7 @@ import {
   filterComponentsForPowertrain,
   isPureElectric,
   calculateMaintenanceReserve,
+  calculateReliabilityScore,
   MAINTENANCE_COMPONENTS,
 } from '../src/data/maintenanceData.js';
 import {
@@ -120,30 +133,31 @@ export function routePathToDistFile(distDir, routePath) {
 
 function evaluatePowertrainAtOdometer(preset, odometerMiles) {
   const safePreset = preset || VEHICLE_PRESETS[0];
-  const odo = Math.max(1000, Number(odometerMiles) || 60000);
+  const odo = Math.max(0, Number(odometerMiles) >= 0 ? Number(odometerMiles) : 60000);
   const relevantComponents = filterComponentsForPowertrain(MAINTENANCE_COMPONENTS, safePreset);
-  const evaluated = relevantComponents.map((comp) => {
-    const health = evaluateComponentHealth({
-      component: comp,
-      physicalOdometerMiles: odo,
-      urbanTripSharePct: 45,
-      oilIntervalId: 'standard',
-      serviceHistoryId: 'verified',
-      transmissionId: safePreset.transmission || 'dct-dsg',
-      maintenanceWearFactor: safePreset.maintenanceWearFactor,
-    });
-    return { ...comp, comp, health, ...health };
-  });
+  const evaluated = relevantComponents
+    .map((comp) => {
+      const health = evaluateComponentHealth({
+        component: comp,
+        physicalOdometerMiles: odo,
+        urbanTripSharePct: 45,
+        oilIntervalId: 'standard',
+        serviceHistoryId: 'verified',
+        transmissionId: safePreset.transmission || 'dct-dsg',
+        maintenanceWearFactor: safePreset.maintenanceWearFactor,
+        vehicle: safePreset,
+      });
+      return health ? { ...comp, comp, health, ...health } : null;
+    })
+    .filter(Boolean);
 
-  let reliabilityScore = 75;
-  if (evaluated.length > 0) {
-    const avgWear = evaluated.reduce((acc, h) => acc + h.wearPctOfCritical, 0) / evaluated.length;
-    const criticalCount = evaluated.filter((h) => h.status === 'CRITICAL').length;
-    const warningCount = evaluated.filter((h) => h.status === 'WARNING').length;
-    const penalty = criticalCount * 14 + warningCount * 6;
-    const raw = 100 - avgWear * 0.45 - penalty;
-    reliabilityScore = Math.min(95, Math.max(18, Math.round(raw)));
-  }
+  const reliabilityScore = calculateReliabilityScore({
+    evaluatedComponents: evaluated,
+    vehicle: safePreset,
+    physicalOdometerMiles: odo,
+    scheduleMode: 'preventative',
+    knownIssues: getKnownIssuesForEngine(safePreset.id),
+  });
 
   const reserve = calculateMaintenanceReserve({
     evaluatedComponents: evaluated,
@@ -151,6 +165,7 @@ function evaluatePowertrainAtOdometer(preset, odometerMiles) {
     annualDistanceMiles: safePreset.annualDistanceMiles || 12000,
     maintenanceWearFactor: safePreset.maintenanceWearFactor,
     vehicle: safePreset,
+    scheduleMode: 'preventative',
   });
 
   return {
@@ -186,7 +201,10 @@ export function computePresetTelemetry(preset) {
     residualCurve10Yr: safePreset.residualCurve10Yr,
   });
 
-  const physicalOdometerMiles = Math.max(38000, safePreset.defaultOdometerMiles || 58000);
+  const physicalOdometerMiles = Math.max(
+    0,
+    Number(safePreset.defaultOdometerMiles) >= 0 ? Number(safePreset.defaultOdometerMiles) : 45000
+  );
   const riskEval = evaluatePowertrainAtOdometer(safePreset, physicalOdometerMiles);
 
   return {
@@ -271,6 +289,11 @@ function resolveShellEyebrow(cleanRoutePath) {
   if (cleanRoutePath === '/vehicles' || cleanRoutePath.startsWith('/vehicles/')) return 'Vehicle Telemetry Directory';
   if (cleanRoutePath === '/compare' || cleanRoutePath.startsWith('/compare/')) return 'Side-by-Side Vehicle Comparator';
   if (cleanRoutePath === '/checklist' || cleanRoutePath.startsWith('/checklist/')) return 'Pre-Purchase Inspection Checklist';
+  if (cleanRoutePath === '/quote-checker') return 'Workshop Quote Fairness Checker';
+  if (cleanRoutePath === '/budget-matcher') return 'Monthly Budget & Commute Car Matcher';
+  if (cleanRoutePath === '/deal-analyzer') return 'Used Car Listing Deal Analyzer';
+  if (cleanRoutePath === '/vin-lookup') return 'Free 17-Char VIN & Recall Lookup';
+  if (cleanRoutePath === '/service-log') return 'Digital Service Log & Sinking Fund';
   return 'DriveLedger Independent Platform';
 }
 
@@ -328,7 +351,7 @@ export function buildPrerenderedAppShell({
  */
 export function injectRouteMetadata(
   templateHtml,
-  { title, description, canonicalUrl, imageUrl, jsonLd, bodyHtml, robots }
+  { title, description, canonicalUrl, imageUrl, jsonLd, bodyHtml, robots, hreflangLinks, htmlLang }
 ) {
   const escapedTitle = escapeHtml(title);
   const escapedDescription = escapeHtml(description);
@@ -343,6 +366,10 @@ export function injectRouteMetadata(
   const resolvedRobots = escapeHtml(robots || getRobotsDirectiveForPath(routePath));
 
   let html = templateHtml;
+
+  if (htmlLang) {
+    html = html.replace(/<html\s+lang=["'][^"']*["']/i, `<html lang="${escapeHtml(htmlLang)}"`);
+  }
 
   // 1. Title replacement / injection
   const titleRegex = /<title\b[^>]*>[\s\S]*?<\/title>/i;
@@ -379,6 +406,18 @@ export function injectRouteMetadata(
     html = html.replace(canonicalRegex, newCanonicalTag);
   } else {
     html = html.replace(/<\/head>/i, `  ${newCanonicalTag}\n</head>`);
+  }
+
+  // 3b. Idempotently inject or replace regional hreflang alternate links
+  html = html.replace(/\s*<link\s+[^>]*rel=["']alternate["'][^>]*hreflang=["'][^"']+["'][^>]*>/gi, '');
+  if (Array.isArray(hreflangLinks) && hreflangLinks.length > 0) {
+    const hreflangBlock = hreflangLinks
+      .map(
+        (alt) =>
+          `<link rel="alternate" hreflang="${escapeHtml(alt.hreflang)}" href="${escapeHtml(alt.href)}" />`
+      )
+      .join('\n  ');
+    html = html.replace(newCanonicalTag, `${newCanonicalTag}\n  ${hreflangBlock}`);
   }
 
   // 4. Upsert OpenGraph & Twitter tags (including route/vehicle-specific og:image & twitter:image)
@@ -498,7 +537,7 @@ export function collectAllSeoRoutes(options = {}) {
     (g) => `<li><a href="/guides/${escapeHtml(g.slug)}">${escapeHtml(g.title)}</a> — ${escapeHtml(g.summary)}</li>`
   ).join('');
 
-  const coreNavFooterHtml = `<nav aria-label="Primary Platform Modules"><h2>DriveLedger Platform Modules</h2><ul><li><a href="/">DriveLedger Overview</a></li><li><a href="/tco">5-Year True Cost to Own Calculator</a></li><li><a href="/risk-matrix">Powertrain Maintenance Risk Matrix</a></li><li><a href="/obd-estimator">OBD-II Repair Cost Estimator</a></li><li><a href="/compare">Side-by-Side Vehicle Comparator</a></li><li><a href="/checklist">Pre-Purchase Inspection (PPI) Checklist</a></li><li><a href="/vehicles">All ${BRAND_DIRECTORY.length} Brands &amp; ${VEHICLE_PRESETS.length} Benchmarked Vehicles</a></li><li><a href="/guides">Buyer Guides &amp; Technical Insights</a></li><li><a href="/methodology">Engineering Methodology</a></li><li><a href="/about">About DriveLedger</a></li><li><a href="/contact">Contact Desk</a></li></ul></nav>`;
+  const coreNavFooterHtml = `<nav aria-label="Primary Platform Modules"><h2>DriveLedger Platform Modules</h2><ul><li><a href="/">DriveLedger Overview</a></li><li><a href="/tco">5-Year True Cost to Own Calculator</a></li><li><a href="/risk-matrix">Powertrain Maintenance Risk Matrix</a></li><li><a href="/obd-estimator">OBD-II Repair Cost Estimator</a></li><li><a href="/compare">Side-by-Side Vehicle Comparator</a></li><li><a href="/checklist">Pre-Purchase Inspection (PPI) Checklist</a></li><li><a href="/car-finder">5-Step Visual Car Finder Quiz</a></li><li><a href="/quote-checker">Workshop Quote Fairness Checker</a></li><li><a href="/budget-matcher">Budget &amp; Commute Car Matcher</a></li><li><a href="/deal-analyzer">Listing Deal Score Analyzer</a></li><li><a href="/vin-lookup">Free VIN &amp; Recall Lookup</a></li><li><a href="/service-log">Digital Service Log &amp; Sinking Fund</a></li><li><a href="/studio">9:16 Shorts &amp; Reddit Content Studio</a></li><li><a href="/vehicles">All ${BRAND_DIRECTORY.length} Brands &amp; ${VEHICLE_PRESETS.length} Benchmarked Vehicles</a></li><li><a href="/guides">Buyer Guides &amp; Technical Insights</a></li><li><a href="/methodology">Engineering Methodology</a></li><li><a href="/about">About DriveLedger</a></li><li><a href="/contact">Contact Desk</a></li></ul></nav>`;
 
   const tcoLandingEditorialHtml = `<article aria-label="5-Year True Cost to Own Methodology"><h2>How DriveLedger Calculates 5-Year True Cost to Own (TCO)</h2><p>Automotive depreciation is the single largest financial expense of vehicle ownership, typically accounting for 38% to 52% of total 5-year economic cost. Rather than applying a misleading flat percentage drop, DriveLedger models residual retention with segment-specific non-linear curves calibrated against wholesale auction depreciation trajectories and annual mileage intensity.</p><p>Each simulation separates Total Cash Outflow (down payment, loan principal and interest installments, fuel or kWh charging, motor insurance, and routine maintenance) from Net Economic TCO (capital depreciation loss plus financing interest and operating expenses). You can also switch between loan financing and closed-end lease modeling, adjust annual distance, and convert seamlessly across United States (USD, miles, MPG), United Kingdom (GBP, miles, UK MPG), and European Union (EUR, kilometers, L/100km) regional labor and fuel tariffs.</p><h3>Regional Workshop Labor Rate Benchmarks</h3><table><thead><tr><th>Region</th><th>Franchised Dealership</th><th>Independent Specialist</th><th>DIY Home Garage</th></tr></thead><tbody><tr><td>United States (USD)</td><td>$160 – $220 / hr</td><td>$95 – $135 / hr</td><td>$0 / hr (parts only)</td></tr><tr><td>United Kingdom (GBP)</td><td>£120 – £175 / hr</td><td>£65 – £95 / hr</td><td>£0 / hr (parts only)</td></tr><tr><td>European Union (EUR)</td><td>€110 – €160 / hr</td><td>€55 – €85 / hr</td><td>€0 / hr (parts only)</td></tr></tbody></table></article>${buildFaqDetailsHtml(FAQ_ITEMS.slice(0, 4), 'tco-faq', '5-Year TCO Frequently Asked Questions')}${coreNavFooterHtml}`;
 
@@ -593,6 +632,118 @@ export function collectAllSeoRoutes(options = {}) {
           'Master the used car pre-purchase inspection: cold-start protocols, fluid condition tests, diagnostic scans, and printable PDF inspection reports.',
         showStatsStrip: true,
         belowFoldHtml: checklistLandingEditorialHtml,
+      }),
+    },
+    {
+      path: '/quote-checker',
+      title: 'Workshop Quote Fairness Checker & Repair Benchmark | DriveLedger',
+      description:
+        'Verify mechanic repair invoices against independent parts costs and OEM flat-rate labor hours across US, UK, and EU workshops.',
+      canonicalUrl: `${SITE_ORIGIN}/quote-checker`,
+      robots: 'index, follow',
+      bodyHtml: buildPrerenderedAppShell({
+        routePath: '/quote-checker',
+        title: 'Workshop Quote Fairness Checker & Repair Benchmark | DriveLedger',
+        description:
+          'Verify mechanic repair invoices against independent parts costs and OEM flat-rate labor hours across US, UK, and EU workshops.',
+        showStatsStrip: true,
+        belowFoldHtml: `<article aria-label="Workshop Quote Checker Methodology"><h2>Benchmark Mechanic Invoices Against OEM Flat-Rate Times</h2><p>Compare quoted workshop parts and labor totals against independent specialist and franchised dealership benchmarks scaled to your exact vehicle powertrain and complexity factor.</p></article>${coreNavFooterHtml}`,
+      }),
+    },
+    {
+      path: '/budget-matcher',
+      title: 'Monthly Budget & Commute Car Matcher | DriveLedger',
+      description:
+        'Find reliable petrol, diesel, hybrid, and electric cars that fit your real all-in monthly budget, annual mileage, and urban commute profile.',
+      canonicalUrl: `${SITE_ORIGIN}/budget-matcher`,
+      robots: 'index, follow',
+      bodyHtml: buildPrerenderedAppShell({
+        routePath: '/budget-matcher',
+        title: 'Monthly Budget & Commute Car Matcher | DriveLedger',
+        description:
+          'Find reliable petrol, diesel, hybrid, and electric cars that fit your real all-in monthly budget, annual mileage, and urban commute profile.',
+        showStatsStrip: true,
+        belowFoldHtml: `<article aria-label="Budget & Commute Matcher Methodology"><h2>Match Vehicles to Your True All-In Monthly Budget</h2><p>Filter 179+ benchmarked models by monthly total cost of ownership, annual mileage, urban trip percentage, and powertrain suitability including short-trip DPF warnings.</p></article>${coreNavFooterHtml}`,
+      }),
+    },
+    {
+      path: '/deal-analyzer',
+      title: 'Used Car Listing Deal Score & Red-Flag Analyzer | DriveLedger',
+      description:
+        'Score any used car listing against mileage-adjusted market value, seller maintenance claims, and expected upcoming repair reserves.',
+      canonicalUrl: `${SITE_ORIGIN}/deal-analyzer`,
+      robots: 'index, follow',
+      bodyHtml: buildPrerenderedAppShell({
+        routePath: '/deal-analyzer',
+        title: 'Used Car Listing Deal Score & Red-Flag Analyzer | DriveLedger',
+        description:
+          'Score any used car listing against mileage-adjusted market value, seller maintenance claims, and expected upcoming repair reserves.',
+        showStatsStrip: true,
+        belowFoldHtml: `<article aria-label="Listing Deal Score Methodology"><h2>Quantify Asking Price Fair Value &amp; Seller Red Flags</h2><p>Evaluate seller claims, timing or transmission service proof, odometer risk windows, and realistic target offer price before negotiating on-site.</p></article>${coreNavFooterHtml}`,
+      }),
+    },
+    {
+      path: '/vin-lookup',
+      title: 'Free 17-Char VIN Decoder & Open Recall Lookup | DriveLedger',
+      description:
+        'Decode 17-character VINs offline with ISO 3779 check-digit validation, WMI manufacturer identification, and live NHTSA recall checks.',
+      canonicalUrl: `${SITE_ORIGIN}/vin-lookup`,
+      robots: 'index, follow',
+      bodyHtml: buildPrerenderedAppShell({
+        routePath: '/vin-lookup',
+        title: 'Free 17-Char VIN Decoder & Open Recall Lookup | DriveLedger',
+        description:
+          'Decode 17-character VINs offline with ISO 3779 check-digit validation, WMI manufacturer identification, and live NHTSA recall checks.',
+        showStatsStrip: true,
+        belowFoldHtml: `<article aria-label="Free VIN & Recall Lookup Methodology"><h2>ISO 3779 VIN Decoding &amp; Open Safety Recall Verification</h2><p>Validate 17-character VIN check digits locally, identify manufacturing plant and model year, and look up open NHTSA safety recalls with zero paywalls.</p></article>${coreNavFooterHtml}`,
+      }),
+    },
+    {
+      path: '/service-log',
+      title: 'Digital Service Log & Maintenance Sinking Fund | DriveLedger',
+      description:
+        'Track vehicle repairs, export CSV service histories and JSON backups, and forecast your monthly preventative maintenance sinking fund.',
+      canonicalUrl: `${SITE_ORIGIN}/service-log`,
+      robots: 'index, follow',
+      bodyHtml: buildPrerenderedAppShell({
+        routePath: '/service-log',
+        title: 'Digital Service Log & Maintenance Sinking Fund | DriveLedger',
+        description:
+          'Track vehicle repairs, export CSV service histories and JSON backups, and forecast your monthly preventative maintenance sinking fund.',
+        showStatsStrip: true,
+        belowFoldHtml: `<article aria-label="Digital Service Log & Sinking Fund Methodology"><h2>Track Completed Repairs &amp; Forecast Monthly Sinking Funds</h2><p>Maintain a portable vehicle service ledger in your browser with CSV and JSON export/import while calculating monthly maintenance reserves ahead of major wear horizons.</p></article>${coreNavFooterHtml}`,
+      }),
+    },
+    {
+      path: '/car-finder',
+      title: '5-Step Visual Car Finder & Reliability Matcher | DriveLedger',
+      description:
+        'Match your target budget, annual mileage, and city driving ratio against weighted engine reliability scores and 5-year ownership costs.',
+      canonicalUrl: `${SITE_ORIGIN}/car-finder`,
+      robots: 'index, follow',
+      bodyHtml: buildPrerenderedAppShell({
+        routePath: '/car-finder',
+        title: '5-Step Visual Car Finder & Reliability Matcher | DriveLedger',
+        description:
+          'Match your target budget, annual mileage, and city driving ratio against weighted engine reliability scores and 5-year ownership costs.',
+        showStatsStrip: true,
+        belowFoldHtml: `<article aria-label="5-Step Car Finder Quiz Methodology"><h2>Match Commute Physics &amp; Budget to Engine-Code Reliability</h2><p>Answer 5 visual questions on purchase budget, annual mileage, urban trip share, body style, and powertrain preference to rank regional vehicles by 3.5x powertrain reliability weighting and 5-year True Cost to Own.</p></article>${coreNavFooterHtml}`,
+      }),
+    },
+    {
+      path: '/studio',
+      title: '9:16 Shorts, TikTok & Reddit Telemetry Content Studio | DriveLedger',
+      description:
+        'Generate 1080x1920 vertical PNG telemetry slides, 45-second video scripts, and zero-spam Reddit Markdown data tables for any vehicle or OBD-II fault code.',
+      canonicalUrl: `${SITE_ORIGIN}/studio`,
+      robots: 'index, follow',
+      bodyHtml: buildPrerenderedAppShell({
+        routePath: '/studio',
+        title: '9:16 Shorts, TikTok & Reddit Telemetry Content Studio | DriveLedger',
+        description:
+          'Generate 1080x1920 vertical PNG telemetry slides, 45-second video scripts, and zero-spam Reddit Markdown data tables for any vehicle or OBD-II fault code.',
+        showStatsStrip: true,
+        belowFoldHtml: `<article aria-label="9:16 Shorts and Reddit Content Studio"><h2>Turn Automotive Engineering Telemetry Into Short-Form Video &amp; Forum Tables</h2><p>Select any vehicle engine dossier, head-to-head comparison, or OBD-II diagnostic fault code to export 1080x1920 vertical PNG slides, a timed 45-second narration script, and clean Markdown tables.</p></article>${coreNavFooterHtml}`,
       }),
     },
     {
@@ -805,40 +956,60 @@ export function collectAllSeoRoutes(options = {}) {
     addRoute(item);
   }
 
-  // 1b. Dedicated Brand Hub Pages (/vehicles/:brand, 35 routes)
+  // 1b. Dedicated Brand Hub Pages (/vehicles/:brand, 35 routes — localized to brand.primaryRegion currency)
   for (const brand of BRAND_DIRECTORY) {
     const brandTel = computeBrandTelemetrySummary(brand);
+    const brandRegion = brand.primaryRegion || 'US';
+    const regCfg = REGION_SEO_CONFIG[brandRegion] || REGION_SEO_CONFIG.US;
+    const fmtBrandMoney = (usd) => formatRegionalCurrency(usd, brandRegion);
+
     const topModelNames = brand.models
       .slice(0, 4)
       .map((m) => m.modelName || m.shortName || m.name)
       .filter((val, idx, arr) => val && arr.indexOf(val) === idx)
       .join(', ');
-    const brandTitle = `${brand.name} Maintenance Cost (2026): Avg $${brandTel.avgAnnualMaintenanceUsd.toLocaleString()}/yr & 5-Yr TCO | DriveLedger`;
-    const brandDesc = `2026 ${brand.name} maintenance costs average $${brandTel.avgAnnualMaintenanceUsd.toLocaleString()}/yr ($${brandTel.avg5YrMaintenanceUsd.toLocaleString()} over 5 yrs) with $${brandTel.avg5YrTcoUsd.toLocaleString()} avg 5-yr TCO. Compare ${topModelNames || `${brand.modelCount} models`}, known failure risks & free TCO calculator.`;
+    const brandTitle = `${brand.name} Maintenance Cost (2026): Avg ${fmtBrandMoney(brandTel.avgAnnualMaintenanceUsd)}/yr & 5-Yr TCO | DriveLedger`;
+    const brandDesc = `2026 ${brand.name} maintenance costs average ${fmtBrandMoney(brandTel.avgAnnualMaintenanceUsd)}/yr (${fmtBrandMoney(brandTel.avg5YrMaintenanceUsd)} over 5 yrs) with ${fmtBrandMoney(brandTel.avg5YrTcoUsd)} avg 5-yr TCO. Compare ${topModelNames || `${brand.modelCount} models`}, known failure risks & free TCO calculator.`;
     const brandImage = resolvePrerenderVehiclePhotoUrl(brand.models[0]) || DEFAULT_OG_IMAGE;
 
+    const brandHreflangs = [
+      ...(brand.markets || [brandRegion]).map((reg) => ({
+        hreflang: (REGION_SEO_CONFIG[reg] || REGION_SEO_CONFIG.US).hreflang,
+        href: `${SITE_ORIGIN}${buildRegionalPath(`/vehicles/${brand.slug}`, reg)}`,
+      })),
+      {
+        hreflang: 'x-default',
+        href: `${SITE_ORIGIN}${buildRegionalPath(`/vehicles/${brand.slug}`, brandRegion)}`,
+      },
+    ];
+
     const brandModelsHtml = brandTel.modelSummaries
-      .map(
-        (m) =>
-          `<li><a href="/tco/${escapeHtml(m.preset.id)}">${escapeHtml(m.preset.name)} 5-Year TCO ($${m.total5YrTcoUsd.toLocaleString()})</a> · <a href="/risk-matrix/${escapeHtml(m.preset.id)}">Risk Matrix</a> · <a href="/checklist/${escapeHtml(m.preset.id)}">PPI Checklist</a></li>`
-      )
+      .map((m) => {
+        const mReg = m.preset.markets?.includes(brandRegion)
+          ? brandRegion
+          : m.preset.primaryRegion || brandRegion;
+        return `<li><a href="${escapeHtml(buildRegionalPath(`/tco/${m.preset.id}`, mReg))}">${escapeHtml(m.preset.name)} 5-Year TCO (${formatRegionalCurrency(m.total5YrTcoUsd, brandRegion)})</a> · <a href="/tco/${escapeHtml(m.preset.id)}">Global Dossier</a> · <a href="${escapeHtml(buildRegionalPath(`/risk-matrix/${m.preset.id}`, mReg))}">Risk Matrix</a> · <a href="${escapeHtml(buildRegionalPath(`/checklist/${m.preset.id}`, mReg))}">PPI Checklist</a></li>`;
+      })
       .join('');
 
     const brandMaintRowsHtml = brandTel.modelSummaries
       .map((m) => {
         const annualMaint = Math.round((m.maintenance5YrUsd || 0) / 5);
-        return `<tr><td><a href="/tco/${escapeHtml(m.preset.id)}">${escapeHtml(m.preset.name)}</a></td><td>$${annualMaint.toLocaleString()}/yr</td><td>$${Math.round(m.maintenance5YrUsd || 0).toLocaleString()}</td><td>$${m.total5YrTcoUsd.toLocaleString()} ($${m.monthlyTcoUsd}/mo)</td><td>${escapeHtml(m.preset.criticalDefectTag || 'Scheduled Maintenance')}</td></tr>`;
+        const mReg = m.preset.markets?.includes(brandRegion)
+          ? brandRegion
+          : m.preset.primaryRegion || brandRegion;
+        return `<tr><td><a href="${escapeHtml(buildRegionalPath(`/tco/${m.preset.id}`, mReg))}">${escapeHtml(m.preset.name)}</a></td><td>${fmtBrandMoney(annualMaint)}/yr</td><td>${fmtBrandMoney(m.maintenance5YrUsd || 0)}</td><td>${fmtBrandMoney(m.total5YrTcoUsd)} (${fmtBrandMoney(m.monthlyTcoUsd)}/mo)</td><td>${escapeHtml(m.preset.criticalDefectTag || 'Scheduled Maintenance')}</td></tr>`;
       })
       .join('');
 
     const brandFaqs = [
       {
         question: `How much does a ${brand.name} cost to maintain per year?`,
-        answer: `Across ${brand.modelCount} benchmarked ${brand.name} configurations in DriveLedger, scheduled maintenance and wear reserves average $${brandTel.avgAnnualMaintenanceUsd.toLocaleString()} per year ($${brandTel.avg5YrMaintenanceUsd.toLocaleString()} over 5 years), with total 5-year True Cost to Own averaging $${brandTel.avg5YrTcoUsd.toLocaleString()} ($${brandTel.avgMonthlyTcoUsd}/month).`,
+        answer: `Across ${brand.modelCount} benchmarked ${brand.name} configurations in DriveLedger, scheduled maintenance and wear reserves average ${fmtBrandMoney(brandTel.avgAnnualMaintenanceUsd)} per year (${fmtBrandMoney(brandTel.avg5YrMaintenanceUsd)} over 5 years), with total 5-year True Cost to Own averaging ${fmtBrandMoney(brandTel.avg5YrTcoUsd)} (${fmtBrandMoney(brandTel.avgMonthlyTcoUsd)}/month).`,
       },
       {
         question: `Which ${brand.name} model has the lowest 5-year ownership cost?`,
-        answer: `In our current catalog, the ${brandTel.lowestTcoModel.preset.name} posts the lowest 5-year TCO at $${brandTel.lowestTcoModel.total5YrTcoUsd.toLocaleString()} ($${brandTel.lowestTcoModel.monthlyTcoUsd}/month), compared to $${brandTel.highestTcoModel.total5YrTcoUsd.toLocaleString()} for the ${brandTel.highestTcoModel.preset.name}.`,
+        answer: `In our current catalog, the ${brandTel.lowestTcoModel.preset.name} posts the lowest 5-year TCO at ${fmtBrandMoney(brandTel.lowestTcoModel.total5YrTcoUsd)} (${fmtBrandMoney(brandTel.lowestTcoModel.monthlyTcoUsd)}/month), compared to ${fmtBrandMoney(brandTel.highestTcoModel.total5YrTcoUsd)} for the ${brandTel.highestTcoModel.preset.name}.`,
       },
       {
         question: `What should used ${brand.name} buyers inspect before purchasing?`,
@@ -858,7 +1029,7 @@ export function collectAllSeoRoutes(options = {}) {
     const siblingBrandLinksHtml = BRAND_DIRECTORY.filter((b) => b.slug !== brand.slug)
       .map(
         (b) =>
-          `<li><a href="/vehicles/${escapeHtml(b.slug)}">${escapeHtml(b.name)} (${b.modelCount} Models)</a></li>`
+          `<li><a href="${escapeHtml(buildRegionalPath(`/vehicles/${b.slug}`, b.primaryRegion))}">${escapeHtml(b.name)} (${b.modelCount} Models)</a></li>`
       )
       .join('');
 
@@ -870,6 +1041,8 @@ export function collectAllSeoRoutes(options = {}) {
           name: `${brand.name} Maintenance Cost, 5-Year TCO & Reliability Profiles`,
           description: brandDesc,
           url: `${SITE_ORIGIN}/vehicles/${brand.slug}`,
+          dateModified: '2026-12-17',
+          inLanguage: regCfg.htmlLang,
           numberOfItems: brand.modelCount,
           about: {
             '@type': 'Brand',
@@ -881,7 +1054,7 @@ export function collectAllSeoRoutes(options = {}) {
             itemListElement: brandTel.modelSummaries.map((item, idx) => ({
               '@type': 'ListItem',
               position: idx + 1,
-              url: `${SITE_ORIGIN}/tco/${item.preset.id}`,
+              url: `${SITE_ORIGIN}${buildRegionalPath(`/tco/${item.preset.id}`, item.preset.primaryRegion || brandRegion)}`,
               name: item.preset.name,
             })),
           },
@@ -904,11 +1077,13 @@ export function collectAllSeoRoutes(options = {}) {
       canonicalUrl: `${SITE_ORIGIN}/vehicles/${brand.slug}`,
       imageUrl: brandImage,
       jsonLd: brandJsonLd,
+      hreflangLinks: brandHreflangs,
+      htmlLang: regCfg.htmlLang,
       bodyHtml: buildPrerenderedAppShell({
         routePath: `/vehicles/${brand.slug}`,
         title: brandTitle,
         description: brandDesc,
-        belowFoldHtml: `<section aria-label="${escapeHtml(brand.name)} Ownership Summary"><h2>${escapeHtml(brand.name)} Maintenance Cost &amp; Ownership Summary (2026)</h2><dl><dt>Average Annual Maintenance</dt><dd>$${brandTel.avgAnnualMaintenanceUsd.toLocaleString()}/yr ($${brandTel.avg5YrMaintenanceUsd.toLocaleString()} / 5 yrs)</dd><dt>Average 5-Year TCO</dt><dd>$${brandTel.avg5YrTcoUsd.toLocaleString()} ($${brandTel.avgMonthlyTcoUsd}/mo)</dd><dt>5-Year TCO Range</dt><dd>$${brandTel.min5YrTcoUsd.toLocaleString()} – $${brandTel.max5YrTcoUsd.toLocaleString()}</dd><dt>Benchmarked Models</dt><dd>${brand.modelCount}</dd></dl></section><section aria-label="${escapeHtml(brand.name)} Maintenance Cost Breakdown"><h2>${escapeHtml(brand.name)} Maintenance Cost &amp; 5-Year TCO by Model</h2><table><thead><tr><th>Model</th><th>Avg Annual Maint.</th><th>5-Yr Maintenance</th><th>5-Year TCO</th><th>Primary Mechanical Watchpoint</th></tr></thead><tbody>${brandMaintRowsHtml}</tbody></table></section><section aria-label="${escapeHtml(brand.name)} Models"><h2>Benchmarked ${escapeHtml(brand.name)} Calculators &amp; Checklists</h2><ul>${brandModelsHtml}</ul></section>${brandFaqsHtml}<nav aria-label="Other Automotive Brands"><h2>Explore Other Manufacturers</h2><ul><li><a href="/vehicles">All ${BRAND_DIRECTORY.length} Brands &amp; ${VEHICLE_PRESETS.length} Vehicles Directory</a></li>${siblingBrandLinksHtml}</ul></nav>`,
+        belowFoldHtml: `<section aria-label="${escapeHtml(brand.name)} Ownership Summary"><h2>${escapeHtml(brand.name)} Maintenance Cost &amp; Ownership Summary (2026)</h2><dl><dt>Average Annual Maintenance</dt><dd>${fmtBrandMoney(brandTel.avgAnnualMaintenanceUsd)}/yr (${fmtBrandMoney(brandTel.avg5YrMaintenanceUsd)} / 5 yrs)</dd><dt>Average 5-Year TCO</dt><dd>${fmtBrandMoney(brandTel.avg5YrTcoUsd)} (${fmtBrandMoney(brandTel.avgMonthlyTcoUsd)}/mo)</dd><dt>5-Year TCO Range</dt><dd>${fmtBrandMoney(brandTel.min5YrTcoUsd)} – ${fmtBrandMoney(brandTel.max5YrTcoUsd)}</dd><dt>Primary Regional Authority</dt><dd>${escapeHtml(regCfg.govAuthorityLabel)}</dd><dt>Benchmarked Models</dt><dd>${brand.modelCount}</dd></dl></section><section aria-label="${escapeHtml(brand.name)} Maintenance Cost Breakdown"><h2>${escapeHtml(brand.name)} Maintenance Cost &amp; 5-Year TCO by Model</h2><table><thead><tr><th>Model</th><th>Avg Annual Maint.</th><th>5-Yr Maintenance</th><th>5-Year TCO</th><th>Primary Mechanical Watchpoint</th></tr></thead><tbody>${brandMaintRowsHtml}</tbody></table></section><section aria-label="${escapeHtml(brand.name)} Models"><h2>Benchmarked ${escapeHtml(brand.name)} Calculators &amp; Checklists</h2><ul>${brandModelsHtml}</ul></section>${brandFaqsHtml}<nav aria-label="Other Automotive Brands"><h2>Explore Other Manufacturers</h2><ul><li><a href="/vehicles">All ${BRAND_DIRECTORY.length} Brands &amp; ${VEHICLE_PRESETS.length} Vehicles Directory</a></li>${siblingBrandLinksHtml}</ul></nav>`,
       }),
     });
   }
@@ -1371,9 +1546,58 @@ export function collectAllSeoRoutes(options = {}) {
   return routes;
 }
 
-/**
- * Runs the static prerendering process on distDir using baseTemplate.
- */
+export function collectRegionalPrerenderPaths() {
+  const regionalToolBares = [
+    '/',
+    '/tco',
+    '/risk-matrix',
+    '/obd-estimator',
+    '/compare',
+    '/checklist',
+    '/car-finder',
+    '/quote-checker',
+    '/budget-matcher',
+    '/deal-analyzer',
+    '/vin-lookup',
+    '/service-log',
+    '/studio',
+    '/vehicles',
+  ];
+
+  const paths = [];
+  const seen = new Set();
+  const pushPath = (p) => {
+    if (!seen.has(p)) {
+      seen.add(p);
+      paths.push(p);
+    }
+  };
+
+  for (const reg of SUPPORTED_REGIONS) {
+    for (const bare of regionalToolBares) {
+      pushPath(buildRegionalPath(bare, reg));
+    }
+    for (const brand of BRAND_DIRECTORY) {
+      if (isBrandAvailableInRegion(brand, reg)) {
+        pushPath(buildRegionalPath(`/vehicles/${brand.slug}`, reg));
+      }
+    }
+    for (const preset of VEHICLE_PRESETS) {
+      if (!isPresetAvailableInRegion(preset, reg)) continue;
+      pushPath(buildRegionalPath(`/tco/${preset.id}`, reg));
+      pushPath(buildRegionalPath(`/checklist/${preset.id}`, reg));
+      pushPath(buildRegionalPath(`/risk-matrix/${preset.id}`, reg));
+      for (const code of preset.commonObdCodes || []) {
+        const obdObj = OBD_CODES.find((c) => c.code === String(code).toUpperCase());
+        if (obdObj && isObdCompatibleWithVehicle(preset, obdObj)) {
+          pushPath(buildRegionalPath(`/obd/${preset.id}/${obdObj.code.toLowerCase()}`, reg));
+        }
+      }
+    }
+  }
+
+  return paths;
+}
 export async function prerenderSeoRoutes(options = {}) {
   const distDir = options.distDir || DIST_DIR;
   const templatePath = path.join(distDir, 'index.html');
@@ -1400,10 +1624,12 @@ export async function prerenderSeoRoutes(options = {}) {
 
   // 3. Update root dist/index.html with default OpenGraph, Twitter tags, editorial overview, brand hubs, guides & full vehicle catalog links
   const rootBrandLinks = BRAND_DIRECTORY.map(
-    (b) => `<li><a href="/vehicles/${escapeHtml(b.slug)}">${escapeHtml(b.name)} Maintenance &amp; Reliability (${b.modelCount})</a></li>`
+    (b) =>
+      `<li><a href="${escapeHtml(buildRegionalPath(`/vehicles/${b.slug}`, b.primaryRegion))}">${escapeHtml(b.name)} Maintenance &amp; Reliability (${b.modelCount})</a></li>`
   ).join('');
   const rootVehicleLinks = VEHICLE_PRESETS.map(
-    (p) => `<li><a href="/tco/${escapeHtml(p.id)}">${escapeHtml(p.name)} 5-Year TCO</a> · <a href="/risk-matrix/${escapeHtml(p.id)}">Risk Matrix</a></li>`
+    (p) =>
+      `<li><a href="${escapeHtml(buildRegionalPath(`/tco/${p.id}`, p.primaryRegion))}">${escapeHtml(p.name)} 5-Year TCO</a> · <a href="${escapeHtml(buildRegionalPath(`/risk-matrix/${p.id}`, p.primaryRegion))}">Risk Matrix</a></li>`
   ).join('');
   const rootGuideLinks = GUIDES_DATA.map(
     (g) => `<li><a href="/guides/${escapeHtml(g.slug)}">${escapeHtml(g.title)}</a> — ${escapeHtml(g.summary)}</li>`
@@ -1415,6 +1641,12 @@ export async function prerenderSeoRoutes(options = {}) {
       'Calculate real 5-year car ownership costs, depreciation curves, mileage failure risks, and fair OBD-II workshop repair prices across 179+ models.',
     canonicalUrl: `${SITE_ORIGIN}/`,
     imageUrl: DEFAULT_OG_IMAGE,
+    hreflangLinks: [
+      { hreflang: 'en-us', href: `${SITE_ORIGIN}/us` },
+      { hreflang: 'en-gb', href: `${SITE_ORIGIN}/uk` },
+      { hreflang: 'en', href: `${SITE_ORIGIN}/eu` },
+      { hreflang: 'x-default', href: `${SITE_ORIGIN}/` },
+    ],
     jsonLd: {
       '@context': 'https://schema.org',
       '@graph': [
@@ -1446,7 +1678,7 @@ export async function prerenderSeoRoutes(options = {}) {
         'Real 5-year ownership costs, upcoming maintenance, and fair repair pricing in seconds.',
       showSearchSkeleton: true,
       showStatsStrip: true,
-      belowFoldHtml: `${rootEditorialOverview}<nav aria-label="Primary Calculators"><h2>Primary Platform Tools &amp; Resources</h2><ul><li><a href="/tco">5-Year True Cost to Own Calculator</a></li><li><a href="/risk-matrix">Powertrain Maintenance Risk Matrix</a></li><li><a href="/obd-estimator">OBD-II Repair Cost Estimator</a></li><li><a href="/compare">Side-by-Side Vehicle Comparator</a></li><li><a href="/checklist">Pre-Purchase Inspection Checklist</a></li><li><a href="/vehicles">All ${BRAND_DIRECTORY.length} Brands &amp; ${VEHICLE_PRESETS.length} Vehicles Directory</a></li><li><a href="/guides">Buyer Guides &amp; Technical Insights</a></li><li><a href="/methodology">Engineering Methodology</a></li><li><a href="/about">About DriveLedger</a></li><li><a href="/contact">Contact</a></li></ul></nav><nav aria-label="Automotive Brand Hubs"><h2>Browse All ${BRAND_DIRECTORY.length} Manufacturers</h2><ul>${rootBrandLinks}</ul></nav><section aria-label="Buyer Guides"><h2>Technical Buyer Guides</h2><ul>${rootGuideLinks}</ul></section><nav aria-label="All Benchmarked Vehicles"><h2>All ${VEHICLE_PRESETS.length} Benchmarked Vehicle Models</h2><ul>${rootVehicleLinks}</ul></nav><nav aria-label="Legal and Compliance"><h2>Legal &amp; Compliance</h2><ul><li><a href="/privacy">Privacy Policy</a></li><li><a href="/terms">Terms of Service</a></li><li><a href="/cookies">Cookie Policy</a></li><li><a href="/disclaimer">Liability Disclaimer</a></li><li><a href="/affiliate-disclosure">Affiliate Disclosure</a></li><li><a href="/do-not-sell">Do Not Sell or Share My Personal Information</a></li></ul></nav>`,
+      belowFoldHtml: `${rootEditorialOverview}<nav aria-label="Regional Editions"><h2>Regional Editions (Currency, Units &amp; Regulatory Data)</h2><ul><li><a href="/us">DriveLedger United States ($ · mi · NHTSA &amp; EPA)</a></li><li><a href="/uk">DriveLedger United Kingdom (£ · mi · DVSA MOT)</a></li><li><a href="/eu">DriveLedger Europe (€ · km · EU Safety Gate)</a></li></ul></nav><nav aria-label="Primary Calculators"><h2>Primary Platform Tools &amp; Resources</h2><ul><li><a href="/tco">5-Year True Cost to Own Calculator</a></li><li><a href="/risk-matrix">Powertrain Maintenance Risk Matrix</a></li><li><a href="/obd-estimator">OBD-II Repair Cost Estimator</a></li><li><a href="/compare">Side-by-Side Vehicle Comparator</a></li><li><a href="/checklist">Pre-Purchase Inspection Checklist</a></li><li><a href="/car-finder">5-Step Visual Car Finder Quiz</a></li><li><a href="/quote-checker">Workshop Quote Fairness Checker</a></li><li><a href="/budget-matcher">Monthly Budget &amp; Commute Car Matcher</a></li><li><a href="/deal-analyzer">Used Car Listing Deal Score Analyzer</a></li><li><a href="/vin-lookup">Free 17-Char VIN &amp; Recall Lookup</a></li><li><a href="/service-log">Digital Service Log &amp; Sinking Fund</a></li><li><a href="/studio">9:16 Shorts &amp; Reddit Content Studio</a></li><li><a href="/vehicles">All ${BRAND_DIRECTORY.length} Brands &amp; ${VEHICLE_PRESETS.length} Vehicles Directory</a></li><li><a href="/guides">Buyer Guides &amp; Technical Insights</a></li><li><a href="/methodology">Engineering Methodology</a></li><li><a href="/about">About DriveLedger</a></li><li><a href="/contact">Contact</a></li></ul></nav><nav aria-label="Automotive Brand Hubs"><h2>Browse All ${BRAND_DIRECTORY.length} Manufacturers</h2><ul>${rootBrandLinks}</ul></nav><section aria-label="Buyer Guides"><h2>Technical Buyer Guides</h2><ul>${rootGuideLinks}</ul></section><nav aria-label="All Benchmarked Vehicles"><h2>All ${VEHICLE_PRESETS.length} Benchmarked Vehicle Models</h2><ul>${rootVehicleLinks}</ul></nav><nav aria-label="Legal and Compliance"><h2>Legal &amp; Compliance</h2><ul><li><a href="/privacy">Privacy Policy</a></li><li><a href="/terms">Terms of Service</a></li><li><a href="/cookies">Cookie Policy</a></li><li><a href="/disclaimer">Liability Disclaimer</a></li><li><a href="/affiliate-disclosure">Affiliate Disclosure</a></li><li><a href="/do-not-sell">Do Not Sell or Share My Personal Information</a></li></ul></nav>`,
     }),
   });
   fs.writeFileSync(templatePath, rootHtml, 'utf8');
@@ -1461,9 +1693,22 @@ export async function prerenderSeoRoutes(options = {}) {
     writtenCount++;
   }
 
+  // 5. Prerender market-filtered regional /us/*, /uk/*, /eu/* static shells so static crawls have 0 broken links
+  const regionalPaths = collectRegionalPrerenderPaths();
+  let regionalWritten = 0;
+  for (const regPath of regionalPaths) {
+    const doc = resolveEdgeSeoDocument(regPath);
+    if (!doc || doc.status !== 200) continue;
+    const destFile = routePathToDistFile(distDir, regPath);
+    ensureDir(path.dirname(destFile));
+    const renderedHtml = applyEdgeSsrToTemplate(baseTemplate, doc);
+    fs.writeFileSync(destFile, renderedHtml, 'utf8');
+    regionalWritten++;
+  }
+
   const elapsedMs = Date.now() - startTime;
   console.log(
-    `[Prerender] Successfully prerendered ${writtenCount} static SEO routes into ${distDir} in ${elapsedMs}ms`
+    `[Prerender] Successfully prerendered ${writtenCount} core + ${regionalWritten} regional SEO routes into ${distDir} in ${elapsedMs}ms`
   );
 
   return {

@@ -8,6 +8,10 @@ import {
   ShieldAlert,
   Car,
   ChevronDown,
+  Layers,
+  Plus,
+  X,
+  Wrench,
 } from 'lucide-react';
 import {
   OBD_CODES,
@@ -15,6 +19,10 @@ import {
   calculateObdWorkshopEstimate,
   buildObdCodeSummary,
 } from '../../data/obdCodes';
+import {
+  correlateMultipleObdCodes,
+  suggestRelatedObdCodes,
+} from '../../data/obdCorrelationEngine';
 import { VEHICLE_PRESETS } from '../../data/vehiclePresets';
 import { getHybridVehicleObdContext, isObdCompatibleWithVehicle } from '../../data/seoMatrixData';
 import { useUnits } from '../../context/UnitContext';
@@ -35,6 +43,7 @@ import LivePidEvaluator from './LivePidEvaluator';
 import FixOrSellCalculator from './FixOrSellCalculator';
 import ObdVehiclePickerDialog from './obd/ObdVehiclePickerDialog';
 import ObdMobileBottomSheet from './obd/ObdMobileBottomSheet';
+import ZeroDeadEndBridge from '../common/ZeroDeadEndBridge';
 
 const QUICK_CODES = ['P0420', 'P2002', 'P0171', 'P0300', 'P0299', 'P0401', 'P0128', 'P0700'];
 
@@ -103,6 +112,7 @@ export default function ObdEstimator({
   onNavigateToHybridObd,
   onNavigateToCompare,
   onNavigateToVehicles,
+  onNavigateToQuoteChecker,
 }) {
   const { region, formatCurrency } = useUnits();
 
@@ -133,6 +143,8 @@ export default function ObdEstimator({
   const [draftPresetId, setDraftPresetId] = useState('');
   const [showMobileSheet, setShowMobileSheet] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [coOccurringCodes, setCoOccurringCodes] = useState([]);
+  const [coCodeSelectValue, setCoCodeSelectValue] = useState('');
   const tabRefs = useRef({});
   const panelRefs = useRef({});
 
@@ -256,6 +268,53 @@ export default function ObdEstimator({
     () => buildObdCodeSummary(activeDossier, activePreset || undefined),
     [activeDossier, activePreset]
   );
+
+  // Filter co-occurring codes whenever primary code or vehicle powertrain changes
+  useEffect(() => {
+    setCoOccurringCodes((prev) =>
+      prev.filter((code) => {
+        if (code === activeCodeId) return false;
+        if (activePreset && !isObdCompatibleWithVehicle(activePreset, code)) return false;
+        return true;
+      })
+    );
+  }, [activeCodeId, activePreset]);
+
+  const suggestedCoCodes = useMemo(
+    () => suggestRelatedObdCodes(activeCodeId, activePreset || null),
+    [activeCodeId, activePreset]
+  );
+
+  const availableCoCodesForDropdown = useMemo(() => {
+    const selectedSet = new Set([activeCodeId, ...coOccurringCodes]);
+    return OBD_CODES.filter((item) => {
+      if (selectedSet.has(item.code)) return false;
+      if (activePreset && !isObdCompatibleWithVehicle(activePreset, item)) return false;
+      return true;
+    });
+  }, [activeCodeId, coOccurringCodes, activePreset]);
+
+  const toggleCoOccurringCode = (code) => {
+    const normalized = String(code || '').trim().toUpperCase();
+    if (!normalized || normalized === activeCodeId) return;
+    setCoOccurringCodes((prev) => {
+      if (prev.includes(normalized)) {
+        return prev.filter((c) => c !== normalized);
+      }
+      if (prev.length >= 3) return prev;
+      if (activePreset && !isObdCompatibleWithVehicle(activePreset, normalized)) return prev;
+      return [...prev, normalized];
+    });
+  };
+
+  const multiCodeCorrelation = useMemo(() => {
+    if (coOccurringCodes.length === 0) return null;
+    return correlateMultipleObdCodes(
+      [activeCodeId, ...coOccurringCodes],
+      activePreset || null,
+      laborTierId
+    );
+  }, [activeCodeId, coOccurringCodes, activePreset, laborTierId]);
 
   // Workshop cost estimate + Independent/Dealership/DIY comparison (scaled by vehicle maintenanceWearFactor when selected)
   const est = useMemo(() => {
@@ -1416,9 +1475,232 @@ export default function ObdEstimator({
               compact={true}
               className="mt-5"
             />
+
+            {typeof onNavigateToQuoteChecker === 'function' && (
+              <button
+                type="button"
+                data-testid="obd-verify-quote-btn"
+                onClick={() =>
+                  onNavigateToQuoteChecker(activePreset ? activePreset.id : undefined, activeDossier.code)
+                }
+                className="mt-3 w-full min-h-[44px] sm:min-h-[38px] inline-flex items-center justify-center gap-2 rounded-xl border border-border/80 dark:border-zinc-800 bg-surface-subtle dark:bg-zinc-900 px-3.5 py-2 font-sans text-xs font-semibold text-ink dark:text-zinc-100 hover:border-[#183D22] dark:hover:border-emerald-500 hover:text-[#183D22] dark:hover:text-emerald-400 transition-colors cursor-pointer"
+              >
+                <Wrench aria-hidden="true" className="w-3.5 h-3.5 text-[#183D22] dark:text-emerald-400 shrink-0" />
+                <span>Verify Workshop Quote for This Repair</span>
+                <ArrowRight aria-hidden="true" className="w-3.5 h-3.5 shrink-0" />
+              </button>
+            )}
           </Card>
         </div>
       </div>
+
+      {/* 3b. Multi-Code Root-Cause Correlator Panel */}
+      <section
+        data-testid="obd-multi-code-panel"
+        aria-labelledby="obd-multi-code-heading"
+        className="cq-card rounded-2xl border border-border/80 dark:border-zinc-800 bg-surface dark:bg-[#121215] p-5 sm:p-6 shadow-card dark:shadow-none space-y-4 min-w-0"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-border/70 dark:border-zinc-800">
+          <div className="flex items-start gap-2.5 min-w-0">
+            <div className="rounded-xl bg-surface-subtle dark:bg-emerald-950/40 p-2 text-[#183D22] dark:text-emerald-400 shrink-0 mt-0.5">
+              <Layers aria-hidden="true" className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <h2
+                id="obd-multi-code-heading"
+                className="font-sans text-base sm:text-lg font-bold tracking-tight text-ink dark:text-zinc-50"
+              >
+                Multi-Code Root-Cause Correlator
+              </h2>
+              <p className="font-sans text-xs text-muted dark:text-zinc-400 mt-0.5">
+                Add up to 3 co-occurring codes alongside {activeDossier.code} to detect cascading failures and overlapping shop labor.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <label htmlFor="obd-co-code-select" className="sr-only">
+              Add co-occurring fault code
+            </label>
+            <select
+              id="obd-co-code-select"
+              data-testid="obd-co-code-select"
+              value={coCodeSelectValue}
+              disabled={coOccurringCodes.length >= 3 || availableCoCodesForDropdown.length === 0}
+              onChange={(e) => {
+                const picked = e.target.value;
+                if (picked) {
+                  toggleCoOccurringCode(picked);
+                }
+                setCoCodeSelectValue('');
+              }}
+              className="min-h-[44px] sm:min-h-[36px] rounded-xl border border-border dark:border-zinc-700 bg-surface-subtle dark:bg-zinc-900 px-3 py-1.5 text-xs font-sans font-medium text-ink dark:text-zinc-100 focus:outline-none focus:border-[#183D22] dark:focus:border-emerald-500 disabled:opacity-50 cursor-pointer"
+            >
+              <option value="">
+                {coOccurringCodes.length >= 3
+                  ? 'Max 3 co-codes added'
+                  : 'Add co-occurring code...'}
+              </option>
+              {availableCoCodesForDropdown.map((item) => (
+                <option key={item.code} value={item.code}>
+                  {item.code} — {item.title}
+                </option>
+              ))}
+            </select>
+            {coOccurringCodes.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setCoOccurringCodes([])}
+                className="min-h-[44px] sm:min-h-[36px] rounded-xl border border-border/80 dark:border-zinc-800 bg-surface-subtle dark:bg-zinc-900 px-3 py-1.5 text-xs font-sans font-medium text-muted hover:text-ink dark:text-zinc-400 dark:hover:text-zinc-100 transition-colors cursor-pointer"
+              >
+                Reset
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Active Fault Chain & Suggested Co-Occurring DTC Chips */}
+        <div className="space-y-2.5">
+          {coOccurringCodes.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 text-xs">
+              <span className="font-sans font-medium text-muted dark:text-zinc-400 mr-1">
+                Active fault cluster ({coOccurringCodes.length + 1}/4):
+              </span>
+              <span className="inline-flex items-center rounded-lg bg-[#183D22] dark:bg-emerald-600 text-white px-2.5 py-1 font-mono tabular-nums font-bold">
+                {activeDossier.code} (Primary)
+              </span>
+              {coOccurringCodes.map((code) => (
+                <button
+                  key={code}
+                  type="button"
+                  onClick={() => toggleCoOccurringCode(code)}
+                  aria-label={`Remove co-occurring code ${code}`}
+                  className="min-h-[34px] inline-flex items-center gap-1 rounded-lg border border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 px-2.5 py-1 font-mono tabular-nums font-semibold hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition-colors cursor-pointer"
+                >
+                  <span>{code}</span>
+                  <X aria-hidden="true" className="w-3.5 h-3.5" />
+                </button>
+              ))}
+            </div>
+          )}
+
+          {suggestedCoCodes.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-sans text-xs font-medium text-muted dark:text-zinc-400">
+                Likely co-occurring codes:
+              </span>
+              {suggestedCoCodes.map((item) => {
+                const isSelected = coOccurringCodes.includes(item.code);
+                const disabled = !isSelected && coOccurringCodes.length >= 3;
+                return (
+                  <button
+                    key={item.code}
+                    type="button"
+                    data-testid={`obd-co-chip-${item.code}`}
+                    aria-pressed={isSelected}
+                    disabled={disabled}
+                    title={item.correlationReason || item.title}
+                    onClick={() => toggleCoOccurringCode(item.code)}
+                    className={`min-h-[40px] sm:min-h-[34px] inline-flex items-center gap-1.5 rounded-xl border px-3 py-1 text-xs font-medium transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+                      isSelected
+                        ? 'border-[#183D22] bg-[#183D22] text-white dark:bg-emerald-600 dark:border-emerald-500'
+                        : 'border-border/80 dark:border-zinc-800 bg-surface-subtle dark:bg-zinc-900 text-body dark:text-zinc-300 hover:border-[#183D22] dark:hover:border-emerald-500 hover:text-ink dark:hover:text-zinc-50'
+                    }`}
+                  >
+                    <Plus
+                      aria-hidden="true"
+                      className={`w-3.5 h-3.5 transition-transform ${isSelected ? 'rotate-45' : ''}`}
+                    />
+                    <span className="font-mono tabular-nums font-bold">{item.code}</span>
+                    <span className="font-sans text-[11px] opacity-85 truncate max-w-[12rem]">
+                      {CODE_LABELS[item.code] || item.title.split('(')[0].trim()}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Correlation Result Body (shown when 1+ co-occurring codes selected) */}
+        {multiCodeCorrelation && multiCodeCorrelation.isMultiCode && (
+          <div
+            data-testid="obd-multi-code-result"
+            className="pt-4 border-t border-border/80 dark:border-zinc-800 space-y-4"
+          >
+            <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
+              <div className="space-y-1.5 min-w-0">
+                <h3 className="font-sans text-sm sm:text-base font-bold text-ink dark:text-zinc-50">
+                  {multiCodeCorrelation.primaryCascadeTitle}
+                </h3>
+                <p className="font-sans text-xs sm:text-sm text-body dark:text-zinc-300 leading-relaxed">
+                  {multiCodeCorrelation.sharedRootCauseExplanation}
+                </p>
+              </div>
+
+              {/* Deduplicated Estimate + Overlap Savings Badge */}
+              <div className="rounded-xl bg-surface-subtle dark:bg-zinc-900 border border-border/80 dark:border-zinc-800 p-3.5 shrink-0 space-y-1.5 lg:min-w-[260px]">
+                <span className="block font-sans text-xs font-medium text-muted dark:text-zinc-400">
+                  Deduplicated Cluster Estimate ({multiCodeCorrelation.laborTierLabel})
+                </span>
+                <div className="font-mono text-lg sm:text-xl font-bold tabular-nums text-ink dark:text-zinc-50">
+                  {formatCurrency(multiCodeCorrelation.deduplicatedEstimateUsd[0])} –{' '}
+                  {formatCurrency(multiCodeCorrelation.deduplicatedEstimateUsd[1])}
+                </div>
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <span
+                    data-testid="obd-overlap-savings-badge"
+                    className="inline-flex items-center rounded-md bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/50 px-2 py-0.5 font-mono tabular-nums font-semibold"
+                  >
+                    Saves {formatCurrency(multiCodeCorrelation.estimatedOverlapSavingsUsd)} (
+                    {multiCodeCorrelation.overlapDiscountPct}% overlap)
+                  </span>
+                  <span className="font-mono tabular-nums text-[11px] text-muted dark:text-zinc-400 line-through">
+                    {formatCurrency(multiCodeCorrelation.naiveCombinedEstimateUsd[0])}–
+                    {formatCurrency(multiCodeCorrelation.naiveCombinedEstimateUsd[1])}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Anti-Upsell Warning */}
+            {multiCodeCorrelation.antiUpsellWarning && (
+              <div className="rounded-xl border-l-4 border-l-amber-500 bg-amber-50/70 dark:bg-amber-950/30 p-3.5 font-sans text-xs sm:text-sm text-amber-900 dark:text-amber-300 leading-relaxed flex items-start gap-2.5">
+                <AlertTriangle
+                  aria-hidden="true"
+                  className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5"
+                />
+                <div>
+                  <strong className="font-semibold">Anti-Upsell Guardrail:</strong>{' '}
+                  {multiCodeCorrelation.antiUpsellWarning}
+                </div>
+              </div>
+            )}
+
+            {/* Cheapest-First Inspection Steps */}
+            {multiCodeCorrelation.orderedInspectionSteps?.length > 0 && (
+              <div className="space-y-2">
+                <h4 className="font-sans text-xs font-semibold text-ink dark:text-zinc-100">
+                  Ordered Inspection Sequence (Cheapest-First)
+                </h4>
+                <ol className="space-y-2">
+                  {multiCodeCorrelation.orderedInspectionSteps.map((step, idx) => (
+                    <li
+                      key={idx}
+                      className="flex items-start gap-2.5 rounded-xl bg-surface-subtle/70 dark:bg-zinc-900/60 px-3.5 py-2.5 font-sans text-xs text-body dark:text-zinc-300 leading-relaxed"
+                    >
+                      <span className="shrink-0 font-mono tabular-nums font-bold text-[#183D22] dark:text-emerald-400">
+                        {idx + 1}.
+                      </span>
+                      <span>{step}</span>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            )}
+          </div>
+        )}
+      </section>
 
       {/* 4. Secondary Decision Engine & Editorial/SEO Links inside Native <details> Disclosures */}
       <details className="dl-disclosure group rounded-2xl border border-border/80 dark:border-zinc-800 bg-surface dark:bg-[#121215] px-5 sm:px-6 py-2 shadow-card dark:shadow-none">
@@ -1439,6 +1721,15 @@ export default function ObdEstimator({
           />
         </div>
       </details>
+
+      <ZeroDeadEndBridge
+        context="obd"
+        preset={isVehicleSelected ? activePreset : null}
+        activeCode={activeDossier.code}
+        onNavigateToQuoteChecker={onNavigateToQuoteChecker}
+        onNavigateToTco={onNavigateToTco}
+        onNavigateToChecklist={onNavigateToChecklist}
+      />
 
       <details className="dl-disclosure group rounded-2xl border border-border/80 dark:border-zinc-800 bg-surface dark:bg-[#121215] px-5 sm:px-6 py-2 shadow-card dark:shadow-none">
         <summary className="min-h-[48px] py-2.5 flex items-center justify-between gap-3 text-left font-sans text-xs sm:text-sm font-semibold text-muted hover:text-ink dark:text-zinc-400 dark:hover:text-zinc-100 transition-colors">

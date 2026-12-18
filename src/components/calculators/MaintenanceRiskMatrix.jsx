@@ -1,13 +1,16 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { Wrench, RotateCcw, AlertTriangle, ShieldCheck, Car, ChevronDown } from 'lucide-react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { Wrench, RotateCcw, AlertTriangle, ShieldCheck, Car, ChevronDown, FileSearch, ArrowRight } from 'lucide-react';
 import {
   MAINTENANCE_COMPONENTS,
   calculateOemRiskMultiplier,
   evaluateComponentHealth,
   resolvePowertrainType,
-  isPureElectric,
+  filterComponentsForPowertrain,
   calculateMaintenanceReserve,
+  calculateReliabilityScore,
+  getReliabilityVerdict,
 } from '../../data/maintenanceData';
+import { getKnownIssuesForEngine } from '../../data/vehicles/index.js';
 import { VEHICLE_PRESETS, getPresetById } from '../../data/vehiclePresets';
 import { useUnits } from '../../context/UnitContext';
 import { useGarage, MILESTONE_IMPACT_MAP, COMPONENT_MILESTONE_TRIGGERS } from '../../context/GarageContext';
@@ -34,6 +37,33 @@ const LENS_TABS = [
   { id: 'dossier', label: 'Known Model Issues Dossier' },
 ];
 
+function readUrlNumericParam(name, allowZero = false) {
+  if (typeof window === 'undefined' || !window.location?.search) return null;
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const raw = params.get(name);
+    if (raw === null || raw.trim() === '') return null;
+    const num = Number(raw);
+    if (!Number.isFinite(num)) return null;
+    if (allowZero ? num < 0 : num <= 0) return null;
+    return Math.round(num);
+  } catch {
+    return null;
+  }
+}
+
+function resolvePresetSafe(id, garage) {
+  if (!id || typeof id !== 'string') return null;
+  if (typeof garage?.resolvePreset === 'function') {
+    return garage.resolvePreset(id);
+  }
+  return VEHICLE_PRESETS.some((p) => p.id === id) ? getPresetById(id) : null;
+}
+
+function normalizeRiskWorkshopTier(tier) {
+  return tier === 'dealership' ? 'dealership' : 'independent';
+}
+
 export default function MaintenanceRiskMatrix({
   selectedPresetId,
   hasSelectedVehicle: hasSelectedVehicleProp = Boolean(selectedPresetId),
@@ -46,6 +76,7 @@ export default function MaintenanceRiskMatrix({
   onNavigateToHybridObd,
   onNavigateToCompare,
   onNavigateToVehicles,
+  onNavigateToQuoteChecker,
   initialOdometerMiles,
 }) {
   const {
@@ -60,24 +91,55 @@ export default function MaintenanceRiskMatrix({
 
   const garage = useGarage();
 
-  const isVehicleSelected = Boolean(
-    hasSelectedVehicleProp && selectedPresetId && VEHICLE_PRESETS.some((p) => p.id === selectedPresetId)
-  );
-  const activePreset = useMemo(
-    () => (isVehicleSelected ? getPresetById(selectedPresetId) : null),
-    [isVehicleSelected, selectedPresetId]
-  );
+  const activePreset = useMemo(() => {
+    if (!hasSelectedVehicleProp || !selectedPresetId) return null;
+    return resolvePresetSafe(selectedPresetId, garage);
+  }, [hasSelectedVehicleProp, selectedPresetId, garage]);
+  const isVehicleSelected = Boolean(activePreset);
 
-  const [physicalOdometerMiles, setPhysicalOdometerMiles] = useState(() => {
-    if (Number(initialOdometerMiles) > 0) return Math.round(Number(initialOdometerMiles));
-    if (activePreset && Number(activePreset.defaultOdometerMiles) >= 0) {
-      return Math.max(0, Number(activePreset.defaultOdometerMiles));
-    }
-    return 60000;
-  });
-  const [scheduleMode, setScheduleMode] = useState('preventative'); // 'preventative' | 'oem'
-  const [drivingStyle, setDrivingStyle] = useState('mixed'); // 'highway' | 'mixed' | 'city'
-  const [workshopTier, setWorkshopTier] = useState('independent'); // 'independent' | 'dealership'
+  const initialSyncedValues = useMemo(() => {
+    const urlOdo = readUrlNumericParam('odo', true);
+    const propOdo =
+      initialOdometerMiles !== undefined &&
+      initialOdometerMiles !== null &&
+      initialOdometerMiles !== '' &&
+      Number.isFinite(Number(initialOdometerMiles)) &&
+      Number(initialOdometerMiles) > 0
+        ? Math.round(Number(initialOdometerMiles))
+        : null;
+    const overrides =
+      activePreset && garage?.isProviderActive && typeof garage?.getVehicleOverrides === 'function'
+        ? garage.getVehicleOverrides(activePreset.id) || {}
+        : {};
+
+    const defaultOdo =
+      activePreset && Number(activePreset.defaultOdometerMiles) >= 0
+        ? Math.max(0, Math.round(Number(activePreset.defaultOdometerMiles)))
+        : 60000;
+
+    return {
+      odometerMiles:
+        urlOdo !== null
+          ? urlOdo
+          : propOdo !== null
+            ? propOdo
+            : overrides.odometerMiles !== undefined
+              ? overrides.odometerMiles
+              : defaultOdo,
+      scheduleMode: overrides.scheduleMode || 'preventative',
+      drivingStyle: overrides.drivingStyle || 'mixed',
+      workshopTier: normalizeRiskWorkshopTier(overrides.workshopTier),
+    };
+    // Initial computation only on mount
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const [physicalOdometerMiles, setPhysicalOdometerMiles] = useState(initialSyncedValues.odometerMiles);
+  const [scheduleMode, setScheduleMode] = useState(initialSyncedValues.scheduleMode); // 'preventative' | 'oem'
+  const [drivingStyle, setDrivingStyle] = useState(initialSyncedValues.drivingStyle); // 'highway' | 'mixed' | 'city'
+  const [workshopTier, setWorkshopTier] = useState(initialSyncedValues.workshopTier); // 'independent' | 'dealership'
+  const prevPresetIdRef = useRef(activePreset?.id || null);
+  const prevInitialOdoRef = useRef(initialOdometerMiles);
   const [showDossierModal, setShowDossierModal] = useState(false);
   const [dossierInitialMode, setDossierInitialMode] = useState('dossier');
   const [showForumShareModal, setShowForumShareModal] = useState(false);
@@ -178,8 +240,8 @@ export default function MaintenanceRiskMatrix({
   }, [isVehicleSelected, selectedPresetId]);
 
   const draftPreset = useMemo(
-    () => (draftPresetId && VEHICLE_PRESETS.some((p) => p.id === draftPresetId) ? getPresetById(draftPresetId) : null),
-    [draftPresetId]
+    () => resolvePresetSafe(draftPresetId, garage),
+    [draftPresetId, garage]
   );
   const quickPresets = useMemo(
     () => [
@@ -195,18 +257,105 @@ export default function MaintenanceRiskMatrix({
   // Fallback local state if rendered standalone outside GarageProvider
   const [localServicedByPreset, setLocalServicedByPreset] = useState({});
 
+  const persistVehicleOverrides = useCallback(
+    (partial) => {
+      if (!isVehicleSelected || !activePreset?.id) return;
+      if (!garage?.isProviderActive || typeof garage?.updateVehicleOverrides !== 'function') return;
+      const current =
+        typeof garage.getVehicleOverrides === 'function'
+          ? garage.getVehicleOverrides(activePreset.id) || {}
+          : {};
+      const diff = {};
+      let hasDiff = false;
+      for (const [key, rawVal] of Object.entries(partial)) {
+        if (rawVal === undefined) continue;
+        const nextVal =
+          typeof rawVal === 'number' && Number.isFinite(rawVal) ? Math.round(rawVal) : rawVal;
+        if (current[key] !== nextVal) {
+          diff[key] = nextVal;
+          hasDiff = true;
+        }
+      }
+      if (hasDiff) {
+        garage.updateVehicleOverrides(activePreset.id, diff);
+      }
+    },
+    [isVehicleSelected, activePreset?.id, garage]
+  );
+
+  const handleOdometerChange = useCallback(
+    (nextVal) => {
+      const normalized = Math.max(0, Number(nextVal) || 0);
+      setPhysicalOdometerMiles(normalized);
+      persistVehicleOverrides({ odometerMiles: normalized });
+    },
+    [persistVehicleOverrides]
+  );
+
+  const handleScheduleModeChange = useCallback(
+    (nextMode) => {
+      setScheduleMode(nextMode);
+      persistVehicleOverrides({ scheduleMode: nextMode });
+    },
+    [persistVehicleOverrides]
+  );
+
+  const handleDrivingStyleChange = useCallback(
+    (nextStyle) => {
+      setDrivingStyle(nextStyle);
+      persistVehicleOverrides({ drivingStyle: nextStyle });
+    },
+    [persistVehicleOverrides]
+  );
+
+  const handleWorkshopTierChange = useCallback(
+    (nextTier) => {
+      setWorkshopTier(nextTier);
+      persistVehicleOverrides({ workshopTier: nextTier });
+    },
+    [persistVehicleOverrides]
+  );
+
   useEffect(() => {
-    if (Number(initialOdometerMiles) > 0) {
+    const nextId = activePreset?.id || null;
+    const presetChanged = prevPresetIdRef.current !== nextId;
+    const initialOdoChanged = prevInitialOdoRef.current !== initialOdometerMiles;
+    prevPresetIdRef.current = nextId;
+    prevInitialOdoRef.current = initialOdometerMiles;
+
+    if (presetChanged) {
+      const propOdo =
+        Number(initialOdometerMiles) > 0 ? Math.round(Number(initialOdometerMiles)) : null;
+      if (activePreset) {
+        const overrides =
+          garage?.isProviderActive && typeof garage?.getVehicleOverrides === 'function'
+            ? garage.getVehicleOverrides(activePreset.id) || {}
+            : {};
+        const defaultOdo =
+          Number(activePreset.defaultOdometerMiles) >= 0
+            ? Math.round(Number(activePreset.defaultOdometerMiles))
+            : 58000;
+        setPhysicalOdometerMiles(
+          propOdo !== null
+            ? propOdo
+            : overrides.odometerMiles !== undefined
+              ? overrides.odometerMiles
+              : defaultOdo
+        );
+        setScheduleMode(overrides.scheduleMode || 'preventative');
+        setDrivingStyle(overrides.drivingStyle || 'mixed');
+        setWorkshopTier(normalizeRiskWorkshopTier(overrides.workshopTier));
+      } else {
+        setPhysicalOdometerMiles(propOdo !== null ? propOdo : 60000);
+        setScheduleMode('preventative');
+        setDrivingStyle('mixed');
+        setWorkshopTier('independent');
+      }
+      setJustSavedGarage(false);
+    } else if (initialOdoChanged && Number(initialOdometerMiles) > 0) {
       setPhysicalOdometerMiles(Math.round(Number(initialOdometerMiles)));
-    } else if (activePreset) {
-      setPhysicalOdometerMiles(
-        Math.max(0, Number(activePreset.defaultOdometerMiles) >= 0 ? Number(activePreset.defaultOdometerMiles) : 58000)
-      );
-    } else {
-      setPhysicalOdometerMiles(60000);
     }
-    setJustSavedGarage(false);
-  }, [activePreset, initialOdometerMiles]);
+  }, [activePreset, initialOdometerMiles, garage]);
 
   const completedMilestones = activePreset && garage?.isProviderActive
     ? garage.getCompletedMilestones(activePreset.id)
@@ -278,18 +427,16 @@ export default function MaintenanceRiskMatrix({
     [physicalOdometerMiles]
   );
 
+  const knownIssues = useMemo(
+    () => (isVehicleSelected && activePreset ? getKnownIssuesForEngine(activePreset.id) : []),
+    [isVehicleSelected, activePreset]
+  );
+
   // Evaluate applicable mechanical components
   const evaluatedComponents = useMemo(() => {
     if (!isVehicleSelected || !activePreset) return [];
     const pType = resolvePowertrainType(activePreset);
-    const isEv = isPureElectric(pType);
-
-    const relevant = MAINTENANCE_COMPONENTS.filter((comp) => {
-      if (isEv) {
-        return Array.isArray(comp.applicablePowertrains) && comp.applicablePowertrains.includes('ev');
-      }
-      return Array.isArray(comp.applicablePowertrains) && comp.applicablePowertrains.includes(activePreset.powertrain || 'diesel');
-    });
+    const relevant = filterComponentsForPowertrain(MAINTENANCE_COMPONENTS, activePreset);
 
     // In OEM schedule mode, evaluate wear using extended oil drain interval (1.38x accelerated wear)
     const oilIntervalId = scheduleMode === 'oem' ? 'extended' : 'standard';
@@ -325,14 +472,15 @@ export default function MaintenanceRiskMatrix({
       .filter(Boolean);
   }, [isVehicleSelected, activePreset, physicalOdometerMiles, urbanTripSharePct, scheduleMode, completedMilestones, servicedComponents]);
 
-  // Compute 12-month service reserve estimate (scaled by dynamic OEM risk multiplier in OEM mode)
-  // and deduct verified service credits when components or milestones are checked off
+  // Compute 12-month service reserve & central Reliability Score (Single Source of Truth)
   const {
     serviceReserveUsd,
     baseReserveUsd,
     effectiveWearMax,
     verifiedServiceCreditUsd,
     maintenanceBonusPts,
+    reliabilityScore,
+    oemScoreDeduction,
   } = useMemo(() => {
     if (!isVehicleSelected || !activePreset || evaluatedComponents.length === 0) {
       return {
@@ -341,98 +489,152 @@ export default function MaintenanceRiskMatrix({
         effectiveWearMax: physicalOdometerMiles,
         verifiedServiceCreditUsd: 0,
         maintenanceBonusPts: 0,
+        reliabilityScore: 75,
+        oemScoreDeduction: 0,
       };
     }
-    let reserve = 0;
+
     let maxEff = physicalOdometerMiles;
-    let rawServiceCredit = 0;
-    let bonusPts = 0;
     const creditedComponentIds = new Set();
     const annualDistanceMiles = Math.max(500, Number(activePreset.annualDistanceMiles) || 12000);
-    const annualMileageScale = Math.min(2.5, Math.max(0.25, annualDistanceMiles / 12000));
 
     for (const item of evaluatedComponents) {
       if (item.health.effectiveWearMiles > maxEff) {
         maxEff = item.health.effectiveWearMiles;
       }
-      const resolvedCosts = item.health?.scaledCostsUsd || item.costsUsd;
-      const costRange = workshopTier === 'dealership' ? resolvedCosts.dealership : resolvedCosts.independent;
-      const avgCost = (costRange[0] + costRange[1]) / 2;
-
-      let itemReserve = 0;
-      if (item.health.status === 'CRITICAL') {
-        itemReserve = avgCost * 0.75 * annualMileageScale;
-      } else if (item.health.status === 'WARNING') {
-        itemReserve = avgCost * 0.35 * annualMileageScale;
-      } else {
-        const projectedEffectiveWear =
-          item.health.effectiveWearMiles + annualDistanceMiles * (item.health.combinedMultiplier || 1.0);
-        if (projectedEffectiveWear >= item.serviceIntervalMiles * 0.72) {
-          itemReserve = avgCost * 0.22 * annualMileageScale;
-        } else {
-          itemReserve = avgCost * 0.10 * annualMileageScale;
-        }
-      }
-
-      reserve += Math.min(avgCost * 1.25, itemReserve);
-
       if (item.isRecentlyServiced) {
         creditedComponentIds.add(item.id);
-        const reducedReserve = avgCost * 0.05;
-        rawServiceCredit += Math.max(180, itemReserve - reducedReserve);
-        bonusPts += item.health.status === 'CRITICAL' ? 8 : item.health.status === 'WARNING' ? 5 : 3;
       }
     }
 
-    // Add credits for checked milestone items whose parent component wasn't already credited above
+    // Extra routine milestone credits for checked items whose parent component wasn't already reset via isRecentlyServiced
+    let extraMilestoneCreditUsd = 0;
+    let extraMilestoneBonusPts = 0;
     for (const [mId, isChecked] of Object.entries(completedMilestones)) {
       if (!isChecked) continue;
       const impact = MILESTONE_IMPACT_MAP[mId] || EV_MILESTONE_IMPACT_MAP[mId];
       if (!impact) continue;
       if (!impact.componentId || !creditedComponentIds.has(impact.componentId)) {
-        rawServiceCredit += impact.creditUsd;
-        bonusPts += impact.bonusPts;
+        extraMilestoneCreditUsd += impact.creditUsd;
+        extraMilestoneBonusPts += impact.bonusPts;
       }
     }
 
-    const base = calculateMaintenanceReserve({
+    const unservicedComponents = evaluatedComponents.map((c) =>
+      c.isRecentlyServiced ? { ...c, isRecentlyServiced: false } : c
+    );
+
+    const preventativeBase = calculateMaintenanceReserve({
+      evaluatedComponents: unservicedComponents,
+      workshopTier,
+      annualDistanceMiles,
+      vehicle: activePreset,
+      scheduleMode: 'preventative',
+    });
+
+    const unadjustedModeReserve = calculateMaintenanceReserve({
+      evaluatedComponents: unservicedComponents,
+      workshopTier,
+      annualDistanceMiles,
+      vehicle: activePreset,
+      scheduleMode,
+    });
+
+    const servicedModeReserve = calculateMaintenanceReserve({
       evaluatedComponents,
       workshopTier,
       annualDistanceMiles,
       vehicle: activePreset,
+      scheduleMode,
     });
-    const unadjustedScaled = scheduleMode === 'oem' ? Math.round(base * oemRiskMultiplier) : base;
-    const creditRounded = Math.min(Math.max(0, unadjustedScaled - 120), Math.round(rawServiceCredit));
-    const finalReserve = Math.max(0, unadjustedScaled - creditRounded);
+
+    const rawReserveAfterMilestones = Math.max(
+      Math.min(120, servicedModeReserve),
+      servicedModeReserve - Math.round(extraMilestoneCreditUsd * 0.65)
+    );
+    const hasAnyServiceChecked =
+      creditedComponentIds.size > 0 || extraMilestoneCreditUsd > 0;
+    const finalReserve = hasAnyServiceChecked ? rawReserveAfterMilestones : unadjustedModeReserve;
+    const creditRounded = hasAnyServiceChecked
+      ? Math.max(0, unadjustedModeReserve - finalReserve)
+      : 0;
+
+    // Central Reliability Score with true serviced component reset
+    const activeScore = calculateReliabilityScore({
+      evaluatedComponents,
+      vehicle: activePreset,
+      physicalOdometerMiles,
+      scheduleMode,
+      knownIssues,
+      extraMilestoneBonusPts,
+    });
+
+    const unservicedScore = calculateReliabilityScore({
+      evaluatedComponents: unservicedComponents,
+      vehicle: activePreset,
+      physicalOdometerMiles,
+      scheduleMode,
+      knownIssues,
+      extraMilestoneBonusPts: 0,
+    });
+
+    // Exact score delta restored by switching from OEM to Specialist Preventative at current odometer
+    let exactOemDeduction = 0;
+    if (scheduleMode === 'oem') {
+      const pType = resolvePowertrainType(activePreset);
+      const prevModeComps = filterComponentsForPowertrain(MAINTENANCE_COMPONENTS, activePreset)
+        .map((comp) => {
+          const health = evaluateComponentHealth({
+            component: comp,
+            physicalOdometerMiles,
+            urbanTripSharePct,
+            oilIntervalId: 'standard',
+            serviceHistoryId: 'verified',
+            transmissionId: activePreset.transmission || 'dct-dsg',
+            powertrainType: pType,
+            vehicle: activePreset,
+          });
+          if (!health) return null;
+          const matched = evaluatedComponents.find((c) => c.id === comp.id);
+          return {
+            ...comp,
+            health,
+            isRecentlyServiced: Boolean(matched?.isRecentlyServiced),
+          };
+        })
+        .filter(Boolean);
+
+      const prevModeScore = calculateReliabilityScore({
+        evaluatedComponents: prevModeComps,
+        vehicle: activePreset,
+        physicalOdometerMiles,
+        scheduleMode: 'preventative',
+        knownIssues,
+        extraMilestoneBonusPts,
+      });
+      exactOemDeduction = Math.max(4, prevModeScore - activeScore);
+    }
 
     return {
-      baseReserveUsd: base,
-      serviceReserveUsd: creditRounded > 0 ? finalReserve : unadjustedScaled,
+      baseReserveUsd: preventativeBase,
+      serviceReserveUsd: finalReserve,
       effectiveWearMax: maxEff,
       verifiedServiceCreditUsd: creditRounded,
-      maintenanceBonusPts: Math.min(25, bonusPts),
+      maintenanceBonusPts: Math.max(0, activeScore - unservicedScore),
+      reliabilityScore: activeScore,
+      oemScoreDeduction: exactOemDeduction,
     };
-  }, [isVehicleSelected, evaluatedComponents, physicalOdometerMiles, workshopTier, scheduleMode, oemRiskMultiplier, completedMilestones, activePreset]);
-
-  // Dynamic 18-25 points penalty scaling with physical mileage in OEM mode
-  const oemScoreDeduction = useMemo(() => {
-    if (scheduleMode !== 'oem') return 0;
-    return Math.min(25, Math.max(18, Math.round(18 + (physicalOdometerMiles / 120000) * 7)));
-  }, [scheduleMode, physicalOdometerMiles]);
-
-  // Calculate dynamic Reliability Score (0-100), shifting to Amber/Red zone under OEM schedule
-  // and restoring up to 95 when verified maintenance items are checked off
-  const reliabilityScore = useMemo(() => {
-    if (!evaluatedComponents.length) return 75;
-    const avgWear = evaluatedComponents.reduce((acc, c) => acc + (Number(c.health?.wearPctOfCritical) || 0), 0) / evaluatedComponents.length;
-    // Score declines with average wear, penalty for critical components
-    const criticalCount = evaluatedComponents.filter((c) => c.health?.status === 'CRITICAL').length;
-    const warningCount = evaluatedComponents.filter((c) => c.health?.status === 'WARNING').length;
-    const penalty = criticalCount * 14 + warningCount * 6;
-    const raw = 100 - avgWear * 0.45 - penalty;
-    const adjusted = raw - (Number(oemScoreDeduction) || 0) + (Number(maintenanceBonusPts) || 0);
-    return Math.min(95, Math.max(18, Math.round(Number.isFinite(adjusted) ? adjusted : 75)));
-  }, [evaluatedComponents, oemScoreDeduction, maintenanceBonusPts]);
+  }, [
+    isVehicleSelected,
+    evaluatedComponents,
+    physicalOdometerMiles,
+    workshopTier,
+    scheduleMode,
+    completedMilestones,
+    activePreset,
+    knownIssues,
+    urbanTripSharePct,
+  ]);
 
   const criticalItems = useMemo(
     () => evaluatedComponents.filter((c) => c.health.status === 'CRITICAL' && !c.isRecentlyServiced),
@@ -500,12 +702,10 @@ export default function MaintenanceRiskMatrix({
         subtext: scheduleMode === 'oem'
           ? 'OEM marketing interval: elevated risk of timing and transmission failure.'
           : 'Preventative servicing prevents multi-thousand-dollar major component overhauls.',
-        badge: (
-          <RiskBadge
-            level={reliabilityScore >= 75 ? 'low' : reliabilityScore >= 50 ? 'moderate' : 'critical'}
-            label={reliabilityScore >= 75 ? 'Reliable' : reliabilityScore >= 50 ? 'Monitor' : 'Critical'}
-          />
-        ),
+        badge: (() => {
+          const verdict = getReliabilityVerdict(reliabilityScore);
+          return <RiskBadge level={verdict.tier} label={verdict.badgeLabel} />;
+        })(),
       },
     ];
   }, [isVehicleSelected, currencySymbol, serviceReserveUsd, scheduleMode, oemRiskMultiplier, formatCurrency, physicalOdometerMiles, formatDistance, criticalItems, warningItems, topCriticalItem, reliabilityScore]);
@@ -676,7 +876,7 @@ export default function MaintenanceRiskMatrix({
                         min={0}
                         max={maxDisplayOdometer}
                         unitLabel={distanceUnit}
-                        onChangeValue={(val) => setPhysicalOdometerMiles(convertRegionToMiles(val))}
+                        onChangeValue={(val) => handleOdometerChange(convertRegionToMiles(val))}
                         inputClassName="w-20 text-right bg-transparent outline-none font-mono text-base font-semibold tabular-nums tracking-tight text-ink dark:text-zinc-50"
                       />
                     </div>
@@ -687,7 +887,7 @@ export default function MaintenanceRiskMatrix({
                       max={maxDisplayOdometer}
                       step={1000}
                       value={clampedDisplayOdo}
-                      onChange={(e) => setPhysicalOdometerMiles(convertRegionToMiles(Math.max(0, Number(e.target.value) || 0)))}
+                      onChange={(e) => handleOdometerChange(convertRegionToMiles(Math.max(0, Number(e.target.value) || 0)))}
                       className="odo-range telemetry-slider"
                       style={{
                         '--fill': `${sliderFillPct}%`,
@@ -725,7 +925,7 @@ export default function MaintenanceRiskMatrix({
 
                 <Segmented
                   value={scheduleMode}
-                  onChange={setScheduleMode}
+                  onChange={handleScheduleModeChange}
                   options={[
                     {
                       value: 'preventative',
@@ -757,7 +957,7 @@ export default function MaintenanceRiskMatrix({
               <Segmented
                 label="Driving style"
                 value={drivingStyle}
-                onChange={setDrivingStyle}
+                onChange={handleDrivingStyleChange}
                 options={[
                   { value: 'highway', label: 'Mostly Highway', hint: '1.00x wear' },
                   { value: 'mixed', label: 'Mixed', hint: '1.20x wear' },
@@ -769,7 +969,7 @@ export default function MaintenanceRiskMatrix({
               <Segmented
                 label="Workshop pricing tier"
                 value={workshopTier}
-                onChange={setWorkshopTier}
+                onChange={handleWorkshopTierChange}
                 options={[
                   { value: 'independent', label: 'Independent Specialist' },
                   { value: 'dealership', label: 'Main Dealership' },
@@ -958,6 +1158,24 @@ export default function MaintenanceRiskMatrix({
               setShowDossierModal(true);
             }}
           />
+
+          {typeof onNavigateToQuoteChecker === 'function' && (
+            <div className="flex items-center justify-between gap-3 px-4 py-3 rounded-2xl border border-border/80 dark:border-zinc-800 bg-surface dark:bg-[#121215]">
+              <span className="text-xs font-sans text-muted dark:text-zinc-400">
+                Already have a workshop estimate?
+              </span>
+              <button
+                type="button"
+                data-testid="risk-quote-checker-link"
+                onClick={() => onNavigateToQuoteChecker(isVehicleSelected && activePreset ? activePreset.id : undefined)}
+                className="min-h-[44px] sm:min-h-[34px] inline-flex items-center gap-1.5 font-sans text-xs font-semibold text-[#183D22] dark:text-emerald-400 hover:underline shrink-0 cursor-pointer"
+              >
+                <FileSearch aria-hidden="true" className="w-3.5 h-3.5 shrink-0" />
+                <span>Verify a Mechanic Quote</span>
+                <ArrowRight aria-hidden="true" className="w-3.5 h-3.5 shrink-0" />
+              </button>
+            </div>
+          )}
 
           <TopTabAffiliateBanner
             type="warranty"

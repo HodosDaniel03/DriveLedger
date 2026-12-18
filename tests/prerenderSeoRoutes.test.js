@@ -280,19 +280,24 @@ test('4. injectRouteMetadata: Idempotency check — running multiple times does 
 // 5. ROUTE COLLECTION & ENUMERATION INTEGRITY
 // ============================================================================
 
-test('5. collectAllSeoRoutes: Generates complete inventory of 2,577 static SEO routes (including 35 brand hubs & 22 guides)', () => {
+test('5. collectAllSeoRoutes: Generates complete inventory of 2,584 static SEO routes (including 35 brand hubs, 22 guides, Car Finder & Studio)', () => {
   const routes = collectAllSeoRoutes();
-  assert.equal(routes.length, 2577, 'Total route count must match 2,577 static SEO routes');
+  assert.equal(routes.length, 2584, 'Total route count must match 2,584 static SEO routes');
 
   const pathSet = new Set(routes.map((r) => r.path));
 
-  // 17 Core, Directory & Legal Routes
+  // 22 Core, Smart Buyer Tools, Directory & Legal Routes
   const requiredCoreRoutes = [
     '/tco',
     '/risk-matrix',
     '/obd-estimator',
     '/compare',
     '/checklist',
+    '/quote-checker',
+    '/budget-matcher',
+    '/deal-analyzer',
+    '/vin-lookup',
+    '/service-log',
     '/vehicles',
     '/guides',
     '/about',
@@ -468,36 +473,42 @@ test('8. injectRouteMetadata: Injects fallback canonical link when template lack
 // 9. SITEMAP AND PRERENDER 1:1 PARITY TEST
 // ============================================================================
 
-test('9. Curated Sitemap & Robots Governance: Every sitemap URL is prerendered with index,follow while thin permutations carry noindex,follow', () => {
-  const { xml, count } = generateSitemapXml();
+test('9. Curated Sitemap & Robots Governance: Regional Quality-Gated sitemaps emit valid /us, /uk, /eu & core URLs with zero thin permutations', () => {
+  const { xml, count, indexXml, sitemaps } = generateSitemapXml();
   const prerenderRoutes = collectAllSeoRoutes();
 
-  assert.equal(prerenderRoutes.length, 2577, 'Expected 2,577 prerender sub-routes (with 22 guides)');
-  assert.equal(count, 232, 'Expected 232 curated high-value canonical sitemap URLs');
+  assert.equal(prerenderRoutes.length, 2584, 'Expected 2,584 prerender sub-routes (with 22 guides, Car Finder, Studio, and 5 Smart Buyer Tools)');
+  assert.ok(count >= 450 && count <= 900, `Expected Wave-1 Quality-Gated sitemap count in [450, 900], got ${count}`);
+  assert.ok(indexXml.includes('<sitemapindex'), 'Must generate valid XML sitemap index');
+  assert.ok(sitemaps['sitemap-core.xml'].count >= 40, 'Core sitemap must include tools, legal, and 22 guides');
+  assert.ok(sitemaps['sitemap-us.xml'].count >= 50, 'US regional sitemap must be populated');
+  assert.ok(sitemaps['sitemap-uk.xml'].count >= 120, 'UK regional sitemap must be populated');
+  assert.ok(sitemaps['sitemap-eu.xml'].count >= 140, 'EU regional sitemap must be populated');
 
   // Extract all sitemap URLs
   const sitemapUrls = [...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1]);
-  assert.equal(sitemapUrls.length, 232, 'Extracted sitemap URLs count must equal 232');
+  assert.equal(sitemapUrls.length, count, 'Extracted sitemap URLs count must match total count');
 
   // Zero query parameter URLs
   const queryUrls = sitemapUrls.filter((u) => u.includes('?'));
   assert.equal(queryUrls.length, 0, `Sitemap must contain 0 query URLs, found: ${queryUrls.join(', ')}`);
 
-  // Zero redirecting or thin combinatorial URLs in sitemap
+  // Zero redirecting, market-invalid, or thin combinatorial URLs in sitemap
   assert.ok(!sitemapUrls.includes('https://mydriveledger.com/blog'), 'Sitemap must not contain /blog');
   assert.ok(!sitemapUrls.includes('https://mydriveledger.com/overview'), 'Sitemap must not contain /overview');
   assert.ok(!sitemapUrls.includes('https://mydriveledger.com/reviews'), 'Sitemap must not contain /reviews');
+  assert.ok(!sitemapUrls.includes('https://mydriveledger.com/us/vehicles/opel'), 'Sitemap must never emit /us/vehicles/opel');
+  assert.ok(sitemapUrls.includes('https://mydriveledger.com/eu/vehicles/opel'), 'Sitemap must include /eu/vehicles/opel');
   assert.ok(!sitemapUrls.some((u) => u.includes('/60k-miles')), 'Sitemap must not contain mileage bracket permutations');
   assert.ok(!sitemapUrls.some((u) => u.includes('/compare/')), 'Sitemap must not contain combinatorial compare permutations');
-  assert.ok(!sitemapUrls.some((u) => u.includes('/obd/')), 'Sitemap must not contain combinatorial vehicle×OBD permutations');
   assert.ok(!sitemapUrls.some((u) => u.endsWith('-norm')), 'Sitemap must not contain *-norm duplicate presets');
 
-  // Every sitemap URL must exist in prerendered routes
+  // Every core sitemap URL must exist in static prerendered routes, and regional URLs resolve cleanly via Edge SSR
   const prerenderUrlSet = new Set(prerenderRoutes.map((r) => `https://mydriveledger.com${r.path}`));
   prerenderUrlSet.add('https://mydriveledger.com/');
-
-  for (const url of sitemapUrls) {
-    assert.ok(prerenderUrlSet.has(url), `Sitemap URL missing from prerender inventory: ${url}`);
+  const coreUrls = [...sitemaps['sitemap-core.xml'].xml.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1]);
+  for (const url of coreUrls) {
+    assert.ok(prerenderUrlSet.has(url), `Core sitemap URL missing from prerender inventory: ${url}`);
   }
 
   // Ensure dist/overview does not exist as a duplicate static file

@@ -7,16 +7,19 @@
 export const REGIONAL_PARTNER_URLS = {
   'vin-check': {
     US: {
+      enabled: true,
       partnerName: 'carVertical US',
       href: 'https://www.carvertical.deal/4CMF46B/5NWWWN/?source_id=AFF&sub1=mydriveledger&sub2=regional_us',
       trustProof: 'North American & International VIN History Check',
     },
     UK: {
+      enabled: true,
       partnerName: 'carVertical UK',
       href: 'https://www.carvertical.deal/4CMF46B/5NWWWN/?source_id=AFF&sub1=mydriveledger&sub2=regional_uk',
       trustProof: 'UK & Cross-Border VIN History Check',
     },
     EU: {
+      enabled: true,
       partnerName: 'carVertical Europe',
       href: 'https://www.carvertical.deal/4CMF46B/5NWWWN/?source_id=AFF&sub1=mydriveledger&sub2=regional_eu',
       trustProof: 'European Cross-Border VIN History Check',
@@ -24,16 +27,19 @@ export const REGIONAL_PARTNER_URLS = {
   },
   'obd-scanner': {
     US: {
+      enabled: false,
       partnerName: 'Amazon US Automotive',
       href: 'https://www.amazon.com/s?k=bluetooth+obd2+scanner',
       trustProof: 'Works with 1996+ OBD-II vehicles (iOS & Android)',
     },
     UK: {
+      enabled: false,
       partnerName: 'Amazon UK Automotive',
       href: 'https://www.amazon.co.uk/s?k=bluetooth+obd2+scanner',
       trustProof: 'Compatible with UK EOBD / OBD-II petrol, diesel & hybrid cars',
     },
     EU: {
+      enabled: false,
       partnerName: 'Amazon EU Automotive',
       href: 'https://www.amazon.de/s?k=bluetooth+obd2+scanner',
       trustProof: 'Compatible with EU EOBD / OBD-II vehicles (iOS & Android)',
@@ -41,16 +47,19 @@ export const REGIONAL_PARTNER_URLS = {
   },
   warranty: {
     US: {
+      enabled: false,
       partnerName: 'CarShield ASE Network',
       href: 'https://www.carshield.com/',
       trustProof: 'Vehicle service protection plans for US workshops & dealerships',
     },
     UK: {
+      enabled: false,
       partnerName: 'MotorEasy UK Warranty',
       href: 'https://www.motoreasy.com/',
       trustProof: 'Extended warranty options for UK garages',
     },
     EU: {
+      enabled: false,
       partnerName: 'AUTODOC Europe',
       href: 'https://www.autodoc.eu/',
       trustProof: 'European Replacement Parts & Service Catalog',
@@ -58,16 +67,19 @@ export const REGIONAL_PARTNER_URLS = {
   },
   'insurance-finance': {
     US: {
+      enabled: false,
       partnerName: 'Insurify Rate Compare',
       href: 'https://insurify.com/car-insurance/',
       trustProof: 'Online US auto insurance rate comparison',
     },
     UK: {
+      enabled: false,
       partnerName: 'Compare The Market UK',
       href: 'https://www.comparethemarket.com/car-insurance/',
       trustProof: 'UK motor insurance & auto finance comparison',
     },
     EU: {
+      enabled: false,
       partnerName: 'CHECK24 Auto & Finance',
       href: 'https://www.check24.de/kfz-versicherung/',
       trustProof: 'European motor insurance & auto loan comparison',

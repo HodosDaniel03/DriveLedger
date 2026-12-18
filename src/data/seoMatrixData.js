@@ -6,6 +6,7 @@
 
 import { VEHICLE_PRESETS } from './vehiclePresets.js';
 import { OBD_CODES, calculateObdWorkshopEstimate } from './obdCodes.js';
+import { stripRegionPrefix } from './regionalMarkets.js';
 
 const PRESET_ID_SET = new Set(VEHICLE_PRESETS.map((p) => p.id));
 
@@ -269,7 +270,8 @@ export const PROGRAMMATIC_COMPARE_PAIRS = generateProgrammaticComparePairs(800);
  */
 export function parseCompareMatchupPath(pathname) {
   if (!pathname || typeof pathname !== 'string') return null;
-  const match = pathname.match(/^\/compare\/([^/]+)\/?$/i);
+  const { barePath } = stripRegionPrefix(pathname);
+  const match = barePath.match(/^\/compare\/([^/]+)\/?$/i);
   if (!match) return null;
   let slug;
   try {
@@ -300,7 +302,8 @@ export function parseCompareMatchupPath(pathname) {
  */
 export function parseRiskMileagePath(pathname) {
   if (!pathname || typeof pathname !== 'string') return null;
-  const match = pathname.match(/^\/risk-matrix\/([^/]+)\/([^/]+)\/?$/i);
+  const { barePath } = stripRegionPrefix(pathname);
+  const match = barePath.match(/^\/risk-matrix\/([^/]+)\/([^/]+)\/?$/i);
   if (!match) return null;
   let rawPreset;
   let rawBracket;

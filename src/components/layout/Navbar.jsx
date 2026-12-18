@@ -16,11 +16,21 @@ import {
   FileText,
   Menu,
   Share2,
+  Search,
+  Globe,
+  Scale,
+  DollarSign,
+  Sparkles,
+  FileSearch,
+  Calendar,
+  Compass,
+  Film,
 } from 'lucide-react';
 import { useUnits } from '../../context/UnitContext';
 import { useTheme } from '../../context/ThemeContext';
 import { useGarage } from '../../context/GarageContext';
 import { VEHICLE_PRESETS, getPresetById } from '../../data/vehiclePresets';
+import { stripRegionPrefix, buildRegionalPath } from '../../data/regionalMarkets';
 import BrandLogo from '../common/BrandLogo';
 
 export const PRIMARY_WORKSPACE_TABS = [
@@ -32,9 +42,16 @@ export const PRIMARY_WORKSPACE_TABS = [
 ];
 
 export const SECONDARY_WORKSPACE_TABS = [
+  { id: 'finder', label: 'Car Finder Quiz', fullLabel: '5-Step Visual Car Finder Quiz', icon: Compass, desc: '5-step reliability, commute & budget matcher', path: '/car-finder' },
   { id: 'vehicles', label: 'Vehicle Catalog', fullLabel: 'All 35 Brands & 179 Benchmarked Models', icon: Car, desc: 'Browse all 35 brands & 179 vehicle models', path: '/vehicles' },
   { id: 'compare', label: 'Compare', fullLabel: 'Vehicle Comparator', icon: GitCompare, desc: '5-year TCO break-even graph and defect comparison', path: '/compare' },
   { id: 'checklist', label: 'PPI Checklist', fullLabel: 'Pre-Purchase Inspection Checklist', icon: CheckCircle2, desc: 'On-site inspection checklist & printable report', path: '/checklist' },
+  { id: 'quote', label: 'Quote Checker', fullLabel: 'Workshop Quote Fairness Checker', icon: Scale, desc: 'Verify mechanic labor and parts quotes', path: '/quote-checker' },
+  { id: 'budget', label: 'Budget Matcher', fullLabel: 'Budget & Commute Car Matcher', icon: DollarSign, desc: 'Find cars fitting your monthly all-in budget', path: '/budget-matcher' },
+  { id: 'deal', label: 'Deal Analyzer', fullLabel: 'Listing Deal Score Analyzer', icon: Sparkles, desc: 'Score used car ads and seller claims', path: '/deal-analyzer' },
+  { id: 'vin', label: 'VIN Lookup', fullLabel: 'Free VIN Decoder & Recall Check', icon: FileSearch, desc: 'Decode 17-char VINs and check recalls', path: '/vin-lookup' },
+  { id: 'servicelog', label: 'Service Log', fullLabel: 'Digital Service Log & Sinking Fund', icon: Calendar, desc: 'Track repairs and upcoming maintenance reserves', path: '/service-log' },
+  { id: 'studio', label: '9:16 Content Studio', fullLabel: '9:16 Shorts, TikTok & Reddit Content Studio', icon: Film, desc: 'Generate 1080x1920 PNG cards, scripts & Reddit tables', path: '/studio' },
   { id: 'methodology', label: 'Methodology', fullLabel: 'Methodology & Data Sources', icon: BookOpen, desc: 'Mathematical models & data sources', path: '/methodology' },
   { id: 'about', label: 'About Us', fullLabel: 'About Us & Engineering Mission', icon: FileText, desc: 'Mission, engineering team & Independent Publication', path: '/about' },
   { id: 'contact', label: 'Contact', fullLabel: 'Contact Engineering Team', icon: MessageSquare, desc: 'Direct support & inquiries', path: '/contact' },
@@ -51,6 +68,12 @@ const REGION_OPTIONS = [
   { id: 'UK', label: 'UK', fullLabel: 'UK (£ · mi)', hint: '£ · mi · MPG' },
   { id: 'EU', label: 'EU', fullLabel: 'EU (€ · km)', hint: '€ · km · L/100km' },
 ];
+
+const REGION_SUGGESTION_LABELS = {
+  EU: 'EU (€ · km)',
+  UK: 'UK (£ · mi)',
+  US: 'US ($ · mi)',
+};
 
 function positionPopoverFallback(triggerId, popoverId) {
   if (
@@ -107,8 +130,17 @@ export default function Navbar({
   selectedPresetId,
   hasSelectedVehicle = Boolean(selectedPresetId),
   onSelectPreset,
+  onOpenCommandPalette,
 }) {
-  const { region, setRegion, formatDistance, formatCurrency } = useUnits();
+  const {
+    region,
+    setRegion,
+    suggestedRegion,
+    acceptSuggestedRegion,
+    dismissRegionSuggestion,
+    formatDistance,
+    formatCurrency,
+  } = useUnits();
   const { theme, setTheme } = useTheme();
   const garage = useGarage();
 
@@ -273,28 +305,52 @@ export default function Navbar({
     }, 2000);
   };
 
+  const resolvePresetById = garage?.resolvePreset || getPresetById;
   const isVehicleSelected = Boolean(hasSelectedVehicle && selectedPresetId);
   const activePreset = useMemo(
-    () => (isVehicleSelected ? getPresetById(selectedPresetId) : null),
-    [isVehicleSelected, selectedPresetId]
+    () => (isVehicleSelected ? resolvePresetById(selectedPresetId) : null),
+    [isVehicleSelected, selectedPresetId, resolvePresetById]
   );
+
+  const catalogWithCustomPresets = useMemo(() => {
+    const custom = Array.isArray(garage?.customVehicles) ? garage.customVehicles : [];
+    const seen = new Set();
+    const list = [];
+    for (const p of [...custom, ...VEHICLE_PRESETS]) {
+      if (p && p.id && !seen.has(p.id)) {
+        seen.add(p.id);
+        list.push(p);
+      }
+    }
+    return list;
+  }, [garage?.customVehicles]);
 
   const filteredNavbarPresets = useMemo(() => {
     const q = vehicleSearchQuery.trim().toLowerCase();
-    if (!q) return VEHICLE_PRESETS.slice(0, 12);
-    return VEHICLE_PRESETS.filter(
+    if (!q) return catalogWithCustomPresets.slice(0, 12);
+    return catalogWithCustomPresets.filter(
       (p) =>
-        p.name.toLowerCase().includes(q) ||
-        p.brand.toLowerCase().includes(q) ||
-        p.modelName.toLowerCase().includes(q) ||
+        (p.name && p.name.toLowerCase().includes(q)) ||
+        (p.brand && p.brand.toLowerCase().includes(q)) ||
+        (p.modelName && p.modelName.toLowerCase().includes(q)) ||
         (p.engineCode && p.engineCode.toLowerCase().includes(q))
     ).slice(0, 12);
-  }, [vehicleSearchQuery]);
+  }, [vehicleSearchQuery, catalogWithCustomPresets]);
 
   const savedVehicles = garage?.savedVehicles || [];
   const isSecondaryActive = SECONDARY_WORKSPACE_TABS.some((t) => t.id === activeTab && t.id !== 'blog');
   const activeSecondaryTab = SECONDARY_WORKSPACE_TABS.find((t) => t.id === activeTab && t.id !== 'blog');
   const isNativePopoverEnv = typeof HTMLElement !== 'undefined';
+
+  const currentPathInfo = stripRegionPrefix(
+    typeof window !== 'undefined' ? window.location?.pathname || '/' : '/'
+  );
+  const resolveNavHref = (barePath) =>
+    currentPathInfo.hasExplicitRegion && currentPathInfo.region
+      ? buildRegionalPath(barePath, currentPathInfo.region)
+      : barePath;
+  const isPlainPrimaryClick = (e) =>
+    !e?.metaKey && !e?.ctrlKey && !e?.shiftKey && !e?.altKey && (e?.button == null || e.button === 0);
 
   return (
     <header className="sticky top-0 left-0 right-0 z-40 w-full max-w-full border-b border-border/90 bg-canvas/95 backdrop-blur-md dark:bg-[#09090B]/95 dark:border-zinc-800/90 transition-colors safe-area-x">
@@ -302,8 +358,9 @@ export default function Navbar({
       <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 h-14 lg:h-16 flex items-center justify-between gap-2 sm:gap-4 min-w-0">
         {/* Left: Brand Logo */}
         <a
-          href="/"
+          href={resolveNavHref('/')}
           onClick={(e) => {
+            if (!isPlainPrimaryClick(e)) return;
             e.preventDefault();
             onSelectTab('overview');
           }}
@@ -325,10 +382,11 @@ export default function Navbar({
                 <li key={t.id}>
                   <a
                     id={`tab-${t.id}`}
-                    href={t.path || `/${t.id}`}
+                    href={resolveNavHref(t.path || `/${t.id}`)}
                     data-path={t.path || `/${t.id}`}
                     aria-current={active ? 'page' : undefined}
                     onClick={(e) => {
+                      if (!isPlainPrimaryClick(e)) return;
                       e.preventDefault();
                       onSelectTab(t.id);
                       setMoreDropdownOpen(false);
@@ -374,44 +432,48 @@ export default function Navbar({
                 id="navbar-more-popover"
                 popover="auto"
                 aria-label="More pages and guides"
-                className="dl-nav-popover w-52 p-1.5"
+                className="dl-nav-popover w-60 p-1.5"
               >
-                <div className="flex flex-col gap-0.5">
+                <ul className="flex flex-col gap-0.5">
                   {SECONDARY_WORKSPACE_TABS.map((t) => {
                     const active = t.id === activeTab && t.id !== 'blog';
                     const IconComp = t.icon;
                     const isLegacyBlogAlias = t.id === 'blog';
+                    const rawTargetPath = t.path || `/${t.id}`;
                     return (
-                      <button
-                        key={t.id}
-                        id={`tab-${t.id}`}
-                        type="button"
-                        data-path={t.path || `/${t.id}`}
-                        aria-current={active ? 'page' : undefined}
-                        onClick={() => {
-                          onSelectTab(t.id);
-                          setMoreDropdownOpen(false);
-                          safelyHidePopover('navbar-more-popover');
-                        }}
-                        className={
-                          isLegacyBlogAlias
-                            ? 'sr-only'
-                            : `w-full min-h-[38px] flex items-center gap-2.5 px-3 py-2 rounded-lg font-sans text-xs font-medium text-left transition-colors duration-150 ${
-                                active
-                                  ? 'bg-emerald-50/90 text-[#183D22] font-semibold border-l-2 border-[#183D22] dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-400'
-                                  : 'text-body hover:text-ink hover:bg-surface-subtle dark:text-zinc-300 dark:hover:text-zinc-50 dark:hover:bg-zinc-800/80'
-                              }`
-                        }
-                      >
-                        {IconComp && !isLegacyBlogAlias && (
-                          <IconComp aria-hidden="true" className="w-3.5 h-3.5 shrink-0 text-muted dark:text-zinc-500" />
-                        )}
-                        <span>{t.label}</span>
-                        <span className="sr-only"> ({t.fullLabel})</span>
-                      </button>
+                      <li key={t.id} className={isLegacyBlogAlias ? 'sr-only' : undefined}>
+                        <a
+                          id={`tab-${t.id}`}
+                          href={resolveNavHref(rawTargetPath)}
+                          data-path={rawTargetPath}
+                          aria-current={active ? 'page' : undefined}
+                          onClick={(e) => {
+                            if (!isPlainPrimaryClick(e)) return;
+                            e.preventDefault();
+                            onSelectTab(t.id);
+                            setMoreDropdownOpen(false);
+                            safelyHidePopover('navbar-more-popover');
+                          }}
+                          className={
+                            isLegacyBlogAlias
+                              ? 'sr-only'
+                              : `w-full min-h-[38px] flex items-center gap-2.5 px-3 py-2 rounded-lg font-sans text-xs font-medium text-left transition-colors duration-150 ${
+                                  active
+                                    ? 'bg-emerald-50/90 text-[#183D22] font-semibold border-l-2 border-[#183D22] dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-400'
+                                    : 'text-body hover:text-ink hover:bg-surface-subtle dark:text-zinc-300 dark:hover:text-zinc-50 dark:hover:bg-zinc-800/80'
+                                }`
+                          }
+                        >
+                          {IconComp && !isLegacyBlogAlias && (
+                            <IconComp aria-hidden="true" className="w-3.5 h-3.5 shrink-0 text-muted dark:text-zinc-500" />
+                          )}
+                          <span>{t.label}</span>
+                          <span className="sr-only"> ({t.fullLabel})</span>
+                        </a>
+                      </li>
                     );
                   })}
-                </div>
+                </ul>
               </div>
             </li>
           </ul>
@@ -419,6 +481,22 @@ export default function Navbar({
 
         {/* Right Utility Controls */}
         <div className="flex items-center justify-end gap-1.5 sm:gap-2 shrink-0">
+          {/* Global Search / Command Palette Trigger (Ctrl+K / Cmd+K) */}
+          <button
+            type="button"
+            data-testid="navbar-command-palette-trigger"
+            onClick={() => onOpenCommandPalette?.()}
+            aria-label="Search tools, vehicles, and OBD-II codes (Ctrl+K / Cmd+K)"
+            title="Search tools, vehicles & OBD-II codes (Ctrl+K / Cmd+K)"
+            className="min-h-[44px] lg:min-h-[34px] min-w-[44px] lg:min-w-0 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 lg:py-1 rounded-lg border border-border/90 bg-surface text-muted hover:text-ink hover:bg-surface-subtle dark:bg-zinc-900 dark:border-zinc-800 dark:text-zinc-300 dark:hover:text-zinc-50 dark:hover:bg-zinc-800 transition-colors shrink-0"
+          >
+            <Search aria-hidden="true" className="w-3.5 h-3.5 shrink-0" />
+            <span className="hidden xl:inline font-sans text-xs font-medium">Search</span>
+            <kbd className="hidden lg:inline-flex items-center px-1.5 py-0.5 rounded bg-surface-subtle dark:bg-zinc-800 border border-border/80 dark:border-zinc-700 font-mono text-[10px] text-muted dark:text-zinc-400">
+              ⌘K
+            </kbd>
+          </button>
+
           {/* Desktop Compact Region Switcher (US · UK · EU) */}
           <div
             role="radiogroup"
@@ -512,9 +590,11 @@ export default function Navbar({
               </div>
 
               <div className="py-3 space-y-2">
-                <button
-                  type="button"
-                  onClick={() => {
+                <a
+                  href={resolveNavHref('/compare')}
+                  onClick={(e) => {
+                    if (!isPlainPrimaryClick(e)) return;
+                    e.preventDefault();
                     onSelectTab('compare');
                     setGarageDropdownOpen(false);
                     safelyHidePopover('navbar-garage-popover');
@@ -523,7 +603,25 @@ export default function Navbar({
                 >
                   <GitCompare aria-hidden="true" className="w-3.5 h-3.5" />
                   <span>Open Side-by-Side Comparator</span>
-                </button>
+                </a>
+
+                {savedVehicles.length >= 2 && (
+                  <a
+                    href={resolveNavHref('/compare')}
+                    data-testid="compare-saved-cars-button"
+                    onClick={(e) => {
+                      if (!isPlainPrimaryClick(e)) return;
+                      e.preventDefault();
+                      onSelectTab('compare');
+                      setGarageDropdownOpen(false);
+                      safelyHidePopover('navbar-garage-popover');
+                    }}
+                    className="w-full min-h-[40px] flex items-center justify-center gap-2 px-3 py-2 rounded-xl border border-emerald-300/90 dark:border-emerald-800 bg-emerald-50/90 hover:bg-emerald-100/80 dark:bg-emerald-950/40 dark:hover:bg-emerald-950/70 text-[#183D22] dark:text-emerald-300 font-sans text-xs font-semibold transition-colors"
+                  >
+                    <GitCompare aria-hidden="true" className="w-3.5 h-3.5" />
+                    <span>Compare Saved Cars Side-by-Side</span>
+                  </a>
+                )}
 
                 <button
                   type="button"
@@ -558,6 +656,9 @@ export default function Navbar({
                 <div className="border-t border-border/80 dark:border-zinc-800 pt-2.5">
                   <ul className="divide-y divide-border/70 dark:divide-zinc-800 max-h-60 overflow-y-auto">
                     {savedVehicles.map((v) => {
+                      const resolvedPreset = resolvePresetById(v.presetId);
+                      const displayName = resolvedPreset?.name || v.name || v.presetId;
+                      const displayOdo = v.odometerMiles ?? resolvedPreset?.defaultOdometerMiles ?? 58000;
                       const isCurrent = v.presetId === selectedPresetId;
                       const completedMilestones = garage?.getCompletedMilestones
                         ? Object.values(garage.getCompletedMilestones(v.presetId)).filter(Boolean).length
@@ -585,7 +686,7 @@ export default function Navbar({
                           >
                             <div className="flex items-center gap-1.5">
                               <span className="font-sans text-xs font-semibold text-ink dark:text-zinc-50 truncate">
-                                {v.name}
+                                {displayName}
                               </span>
                               {isCurrent && (
                                 <span className="rounded bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-400 border border-emerald-200/80 dark:border-emerald-800/40 px-1.5 py-0.5 text-[10px] font-sans font-medium">
@@ -595,7 +696,7 @@ export default function Navbar({
                             </div>
                             <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] font-sans text-muted dark:text-zinc-400">
                               <span className="font-mono tabular-nums">
-                                {formatDistance ? formatDistance(v.odometerMiles || 58000) : `${v.odometerMiles || 58000} mi`}
+                                {formatDistance ? formatDistance(displayOdo) : `${displayOdo} mi`}
                               </span>
                               <span>·</span>
                               <span className="text-[#183D22] dark:text-emerald-400 font-medium">
@@ -605,7 +706,7 @@ export default function Navbar({
                           </button>
                           <button
                             type="button"
-                            aria-label={`Remove ${v.name} from garage`}
+                            aria-label={`Remove ${displayName} from garage`}
                             onClick={() => garage?.removeVehicleFromGarage?.(v.presetId)}
                             className="min-w-[34px] min-h-[34px] inline-flex items-center justify-center rounded-lg text-muted hover:text-rose-600 hover:bg-rose-50 dark:text-zinc-400 dark:hover:text-rose-400 dark:hover:bg-rose-950/30 transition-colors"
                           >
@@ -654,6 +755,42 @@ export default function Navbar({
         </div>
       </div>
 
+      {/* Dismissible Timezone-Based Region Suggestion Pill Bar */}
+      {suggestedRegion && (
+        <div
+          data-testid="region-suggestion-bar"
+          className="border-t border-emerald-200/80 dark:border-emerald-900/50 bg-emerald-50/90 dark:bg-emerald-950/40 px-4 sm:px-6 lg:px-10 py-1.5"
+        >
+          <div className="w-full max-w-[1440px] mx-auto flex items-center justify-between gap-2 text-xs font-sans">
+            <div className="flex items-center gap-2 min-w-0 text-[#183D22] dark:text-emerald-200">
+              <Globe aria-hidden="true" className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">
+                Switch to {REGION_SUGGESTION_LABELS[suggestedRegion] || suggestedRegion}?
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                data-testid="region-suggestion-accept"
+                onClick={() => acceptSuggestedRegion?.()}
+                className="min-h-[28px] px-2.5 py-0.5 rounded-md bg-[#183D22] hover:bg-[#122E19] dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white font-sans text-[11px] font-semibold transition-colors"
+              >
+                Switch to {suggestedRegion}
+              </button>
+              <button
+                type="button"
+                data-testid="region-suggestion-dismiss"
+                onClick={() => dismissRegionSuggestion?.()}
+                aria-label="Dismiss region suggestion"
+                className="min-w-[28px] min-h-[28px] inline-flex items-center justify-center rounded-md text-[#183D22] hover:bg-emerald-100/80 dark:text-emerald-300 dark:hover:bg-emerald-900/50 transition-colors"
+              >
+                <X aria-hidden="true" className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Native <dialog> Mobile Drawer (no role="dialog", no aria-modal, no body overflow lock) */}
       <dialog
         ref={mobileDialogRef}
@@ -697,11 +834,13 @@ export default function Navbar({
                   const IconComp = t.icon;
                   const active = activeTab === t.id;
                   return (
-                    <button
+                    <a
                       key={`mobile-quick-${t.id}`}
-                      type="button"
+                      href={resolveNavHref(t.path || `/${t.id}`)}
                       aria-current={active ? 'page' : undefined}
-                      onClick={() => {
+                      onClick={(e) => {
+                        if (!isPlainPrimaryClick(e)) return;
+                        e.preventDefault();
                         onSelectTab(t.id);
                         closeMobileDrawer();
                       }}
@@ -714,7 +853,7 @@ export default function Navbar({
                       {IconComp && <IconComp aria-hidden="true" className="w-4 h-4 shrink-0 text-muted dark:text-zinc-400" />}
                       <span className="truncate">{t.label}</span>
                       <span className="sr-only"> ({t.fullLabel})</span>
-                    </button>
+                    </a>
                   );
                 })}
               </div>
@@ -795,9 +934,10 @@ export default function Navbar({
                   return (
                     <a
                       key={`drawer-sec-${t.id}`}
-                      href={t.path || `/${t.id}`}
+                      href={resolveNavHref(t.path || `/${t.id}`)}
                       aria-current={active ? 'page' : undefined}
                       onClick={(e) => {
+                        if (!isPlainPrimaryClick(e)) return;
                         e.preventDefault();
                         onSelectTab(t.id);
                         closeMobileDrawer();
@@ -894,9 +1034,11 @@ export default function Navbar({
                   </button>
                 )}
               </div>
-              <button
-                type="button"
-                onClick={() => {
+              <a
+                href={resolveNavHref('/compare')}
+                onClick={(e) => {
+                  if (!isPlainPrimaryClick(e)) return;
+                  e.preventDefault();
                   onSelectTab('compare');
                   closeMobileDrawer();
                 }}
@@ -904,7 +1046,7 @@ export default function Navbar({
               >
                 <GitCompare aria-hidden="true" className="w-3.5 h-3.5" />
                 <span>Open Side-by-Side Comparator</span>
-              </button>
+              </a>
               <button
                 type="button"
                 data-testid="copy-shareable-garage-link-button-mobile"

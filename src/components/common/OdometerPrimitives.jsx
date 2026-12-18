@@ -555,9 +555,18 @@ export function PartnerCard({ text, cta, href, badge = 'Partner link', className
   );
 }
 
-export function RadialScoreGauge({ score = 72, size = 144, inverted = false, className = '' }) {
+export function RadialScoreGauge({
+  score = 72,
+  size = 144,
+  inverted = false,
+  variant = 'reliability',
+  className = '',
+}) {
   const clamped = Math.min(100, Math.max(0, Math.round(score)));
-  const tone = clamped >= 70 ? 'good' : clamped >= 40 ? 'fair' : 'poor';
+  const isValueVariant = variant === 'value';
+  const goodMin = isValueVariant ? 75 : 72;
+  const fairMin = isValueVariant ? 60 : 48;
+  const tone = clamped >= goodMin ? 'good' : clamped >= fairMin ? 'fair' : 'poor';
   const color = tone === 'good' ? '#10B981' : tone === 'fair' ? '#F59E0B' : '#F04438';
   const trackColor = inverted
     ? 'rgba(255, 255, 255, 0.14)'
@@ -566,7 +575,17 @@ export function RadialScoreGauge({ score = 72, size = 144, inverted = false, cla
     : tone === 'fair'
     ? '#FFF3C4'
     : '#FDE3E1';
-  const toneLabel = tone === 'good' ? 'Good Value' : tone === 'fair' ? 'Fair condition' : 'Needs attention';
+  const toneLabel = isValueVariant
+    ? tone === 'good'
+      ? 'Good Value'
+      : tone === 'fair'
+      ? 'Fair Value'
+      : 'Needs Attention'
+    : tone === 'good'
+    ? 'Strong Health'
+    : tone === 'fair'
+    ? 'Service Soon'
+    : 'High Risk';
   const toneBg = inverted
     ? tone === 'good'
       ? 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/40'

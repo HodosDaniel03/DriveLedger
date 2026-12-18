@@ -6,6 +6,7 @@ import VinCheckBanner from './VinCheckBanner';
 import {
   resolveAffiliateOffer,
   buildAffiliateUrl,
+  isPartnerSlotEnabled,
   FTC_PROXIMATE_DISCLOSURE,
 } from '../../config/monetizationConfig';
 
@@ -55,8 +56,10 @@ export default function TopTabAffiliateBanner({
     );
   }
 
-  // Non-VIN placeholder affiliate banners are disabled
-  return null;
+  // Non-VIN affiliate banners remain gated behind feature flags until an approved affiliate ID is set
+  if (!isPartnerSlotEnabled(type)) {
+    return null;
+  }
 
   const config = resolveAffiliateOffer({
     type,

@@ -1,5 +1,10 @@
-import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
+import React, { createContext, useContext, useState, useCallback, useMemo } from 'react';
 import { useTheme } from './ThemeContext';
+import { stripRegionPrefix } from '../data/regionalMarkets';
+
+const REGION_STORAGE_KEY = 'shiftmetric_region';
+const LEGACY_REGION_STORAGE_KEY = 'driveledger_region';
+const REGION_HINT_DISMISSED_KEY = 'shiftmetric_region_hint_dismissed';
 
 export const UNIT_SYSTEMS = {
   US: {
@@ -146,17 +151,50 @@ export function convertRegionFuelPriceToUsdGal(localPrice, regionId = 'US', isEv
   return sys.currencyRate > 0 ? +((val * sys.fuelVolumeFactor) / sys.currencyRate).toFixed(3) : 0;
 }
 
+export function detectSuggestedRegion() {
+  try {
+    if (typeof localStorage !== 'undefined' && typeof localStorage.getItem === 'function') {
+      const savedRegion =
+        localStorage.getItem(REGION_STORAGE_KEY) || localStorage.getItem(LEGACY_REGION_STORAGE_KEY);
+      const hintDismissed = localStorage.getItem(REGION_HINT_DISMISSED_KEY);
+      if (savedRegion || hintDismissed) {
+        return null;
+      }
+    }
+    if (typeof Intl !== 'undefined' && typeof Intl.DateTimeFormat === 'function') {
+      const tz = Intl.DateTimeFormat().resolvedOptions()?.timeZone;
+      if (typeof tz === 'string') {
+        if (tz === 'Europe/London') return 'UK';
+        if (tz.startsWith('Europe/')) return 'EU';
+      }
+    }
+  } catch {
+    // ignore storage or Intl errors
+  }
+  return null;
+}
+
 const UnitContext = createContext(null);
 
 export function UnitProvider({ children }) {
   const [region, setRegionState] = useState(() => {
     try {
-      const saved = localStorage.getItem('shiftmetric_region') || localStorage.getItem('driveledger_region');
-      return saved && UNIT_SYSTEMS[saved] ? saved : 'US';
+      if (typeof window !== 'undefined' && window.location?.pathname) {
+        const parsed = stripRegionPrefix(window.location.pathname);
+        if (parsed.hasExplicitRegion && parsed.region && UNIT_SYSTEMS[parsed.region]) {
+          return parsed.region;
+        }
+      }
+      const saved =
+        localStorage.getItem(REGION_STORAGE_KEY) || localStorage.getItem(LEGACY_REGION_STORAGE_KEY);
+      const upper = saved ? String(saved).toUpperCase() : '';
+      return upper && UNIT_SYSTEMS[upper] ? upper : 'US';
     } catch {
       return 'US';
     }
   });
+
+  const [suggestedRegion, setSuggestedRegion] = useState(() => detectSuggestedRegion());
 
   const themeCtx = useTheme();
 
@@ -176,21 +214,49 @@ export function UnitProvider({ children }) {
   const setTheme = themeCtx?.setTheme ?? setFallbackTheme;
   const toggleTheme = themeCtx?.toggleTheme ?? (() => setFallbackTheme((prev) => (prev === 'dark' ? 'light' : 'dark')));
 
-  useEffect(() => {
-    try {
-      localStorage.setItem('shiftmetric_region', region);
-    } catch {
-      // ignore storage errors
-    }
-  }, [region]);
-
-  const setRegion = (newRegion) => {
+  const setRegion = useCallback((newRegion) => {
     if (!newRegion) return;
     const upper = String(newRegion).toUpperCase();
     if (UNIT_SYSTEMS[upper]) {
       setRegionState(upper);
+      setSuggestedRegion(null);
+      try {
+        localStorage.setItem(REGION_STORAGE_KEY, upper);
+      } catch {
+        // ignore storage errors
+      }
     }
-  };
+  }, []);
+
+  const acceptSuggestedRegion = useCallback(() => {
+    setSuggestedRegion((current) => {
+      if (current && UNIT_SYSTEMS[current]) {
+        setRegionState(current);
+        try {
+          localStorage.setItem(REGION_STORAGE_KEY, current);
+          localStorage.setItem(REGION_HINT_DISMISSED_KEY, '1');
+        } catch {
+          // ignore storage errors
+        }
+      } else {
+        try {
+          localStorage.setItem(REGION_HINT_DISMISSED_KEY, '1');
+        } catch {
+          // ignore storage errors
+        }
+      }
+      return null;
+    });
+  }, []);
+
+  const dismissRegionSuggestion = useCallback(() => {
+    setSuggestedRegion(null);
+    try {
+      localStorage.setItem(REGION_HINT_DISMISSED_KEY, '1');
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
 
   const value = useMemo(() => {
     const activeSystem = UNIT_SYSTEMS[region] || UNIT_SYSTEMS.US;
@@ -235,6 +301,9 @@ export function UnitProvider({ children }) {
     return {
       region,
       setRegion,
+      suggestedRegion,
+      acceptSuggestedRegion,
+      dismissRegionSuggestion,
       theme,
       resolvedTheme,
       setTheme,
@@ -263,7 +332,18 @@ export function UnitProvider({ children }) {
       convertFuelPriceUsdGalToRegion: (usdGal, isEv) => convertFuelPriceUsdGalToRegion(usdGal, region, isEv),
       convertRegionFuelPriceToUsdGal: (locPrice, isEv) => convertRegionFuelPriceToUsdGal(locPrice, region, isEv),
     };
-  }, [region, theme]);
+  }, [
+    region,
+    setRegion,
+    suggestedRegion,
+    acceptSuggestedRegion,
+    dismissRegionSuggestion,
+    theme,
+    resolvedTheme,
+    setTheme,
+    toggleTheme,
+    themeCtx?.cycleTheme,
+  ]);
 
   return <UnitContext.Provider value={value}>{children}</UnitContext.Provider>;
 }

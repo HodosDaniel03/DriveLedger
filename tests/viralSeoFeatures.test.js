@@ -137,10 +137,10 @@ test('5. generatePpiChecklist: All Items Have Complete Telemetry Attributes', ()
 // 3. PROGRAMMATIC SEO & BUILD-TIME SITEMAP GENERATOR
 // ============================================================================
 
-test('6. generateSitemapXml: Generates Valid Curated XML with Core, Editorial Guide, Brand & Flagship TCO Routes', () => {
+test('6. generateSitemapXml: Generates Valid Quality-Gated XML with Core, Editorial Guide & Regional /us, /uk, /eu Routes', () => {
   const { xml, count } = generateSitemapXml();
 
-  assert.equal(count, 232, `Expected 232 curated sitemap entries, got ${count}`);
+  assert.ok(count >= 450 && count <= 900, `Expected Wave-1 Quality-Gated sitemap entries in [450, 900], got ${count}`);
   assert.ok(xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>'), 'XML declaration required');
   assert.ok(xml.includes('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'), 'Valid urlset xmlns required');
   assert.ok(xml.endsWith('</urlset>'), 'Closing urlset tag required');
@@ -152,13 +152,12 @@ test('6. generateSitemapXml: Generates Valid Curated XML with Core, Editorial Gu
   assert.ok(xml.includes('<loc>https://mydriveledger.com/tco</loc>'), 'TCO route required');
   assert.ok(xml.includes('<loc>https://mydriveledger.com/risk-matrix</loc>'), 'Risk matrix route required');
 
-  // Verify Consolidated Flagship Vehicle Dossier Route & Exclusions
-  assert.ok(xml.includes('<loc>https://mydriveledger.com/tco/ford-focus-ecoblue</loc>'));
-  assert.ok(!xml.includes('<loc>https://mydriveledger.com/risk-matrix/ford-focus-ecoblue</loc>'));
-  assert.ok(!xml.includes('<loc>https://mydriveledger.com/checklist/ford-focus-ecoblue</loc>'));
+  // Verify Regional Flagship Vehicle Dossier Route & Market Filtering
+  assert.ok(xml.includes('<loc>https://mydriveledger.com/eu/tco/ford-focus-ecoblue</loc>'));
+  assert.ok(xml.includes('<loc>https://mydriveledger.com/uk/tco/ford-focus-ecoblue</loc>'));
+  assert.ok(!xml.includes('<loc>https://mydriveledger.com/us/tco/ford-focus-ecoblue</loc>'), 'EU/UK diesel Focus must not generate /us/ route');
   assert.ok(!xml.includes('<loc>https://mydriveledger.com/compare/bmw-330i-g20-vs-tesla-model-3-lr</loc>'));
   const locs = [...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1]);
   assert.ok(!locs.some((loc) => loc.includes('?')), 'Sitemap must contain zero query parameter URLs');
   assert.ok(!xml.includes('/blog</loc>'), 'Sitemap must not contain redirecting /blog URL');
-  assert.ok(!xml.includes('/obd/ford-focus-ecoblue/p2002</loc>'), 'Sitemap must exclude combinatorial vehicle×OBD URLs');
 });

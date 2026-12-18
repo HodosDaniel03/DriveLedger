@@ -265,15 +265,18 @@ test('5. parseCompareMatchupPath & parseRiskMileagePath: Resolve Clean SEO URLs 
   assert.equal(Object.keys(MILEAGE_BRACKET_SLUGS).length, 3);
 });
 
-test('6. generateSitemapXml: Emits Curated High-Value Canonical URLs With Zero Combinatorial Bloat', () => {
+test('6. generateSitemapXml: Emits Regional Quality-Gated Canonical URLs With Zero Market-Invalid or Combinatorial Bloat', () => {
   const { xml, count } = generateSitemapXml();
-  assert.equal(count, 232, `Expected 232 curated canonical sitemap URLs, got ${count}`);
+  assert.ok(count >= 450 && count <= 900, `Expected Wave-1 Quality-Gated sitemap URLs in [450, 900], got ${count}`);
   assert.ok(xml.includes('<loc>https://mydriveledger.com/vehicles</loc>'), 'Sitemap must include /vehicles HTML catalog');
-  assert.ok(xml.includes('<loc>https://mydriveledger.com/vehicles/toyota</loc>'), 'Sitemap must include /vehicles/toyota brand hub');
-  assert.ok(xml.includes('<loc>https://mydriveledger.com/vehicles/bmw</loc>'), 'Sitemap must include /vehicles/bmw brand hub');
+  assert.ok(xml.includes('<loc>https://mydriveledger.com/quote-checker</loc>'), 'Sitemap must include /quote-checker tool');
+  assert.ok(xml.includes('<loc>https://mydriveledger.com/us/vehicles/toyota</loc>'), 'Sitemap must include /us/vehicles/toyota brand hub');
+  assert.ok(xml.includes('<loc>https://mydriveledger.com/eu/vehicles/opel</loc>'), 'Sitemap must include /eu/vehicles/opel brand hub');
+  assert.ok(!xml.includes('<loc>https://mydriveledger.com/us/vehicles/opel</loc>'), 'Sitemap must block /us/vehicles/opel');
+  assert.ok(xml.includes('<loc>https://mydriveledger.com/uk/vehicles/bmw</loc>'), 'Sitemap must include /uk/vehicles/bmw brand hub');
   assert.ok(xml.includes('<loc>https://mydriveledger.com/guides/used-bmw-3-series-buying-checklist</loc>'));
   assert.ok(xml.includes('<loc>https://mydriveledger.com/guides/wet-timing-belt-failures-puretech-ecoboost-guide</loc>'));
-  assert.ok(xml.includes('<loc>https://mydriveledger.com/tco/vw-golf-20-tdi</loc>'));
+  assert.ok(xml.includes('<loc>https://mydriveledger.com/eu/tco/vw-golf-20-tdi</loc>'));
   assert.ok(!xml.includes('/obd/tesla-model-3-lr/p2002</loc>'), 'Sitemap must never emit EV + DPF P2002 URL');
   assert.ok(!xml.includes('/60k-miles</loc>'), 'Sitemap must exclude mileage bracket permutations');
 });

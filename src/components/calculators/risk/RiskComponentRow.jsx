@@ -29,6 +29,13 @@ export default function RiskComponentRow({
   const pct = item.health.wearPctOfCritical;
   const isServiced = item.isRecentlyServiced;
 
+  const isPlanetaryEcvtRow = Boolean(item.health?.isPlanetaryEcvtHybrid && item.id === 'drivetrain-dmf-dsg');
+  const displayName = isPlanetaryEcvtRow
+    ? 'Planetary Power-Split e-CVT Transaxle Fluid & Damper Service'
+    : item.name;
+  const displayCategory = isPlanetaryEcvtRow
+    ? 'Electrified Planetary Transmission (Zero Clutches / Zero DMF)'
+    : item.category;
   const resolvedCosts = item.health?.scaledCostsUsd || item.costsUsd;
   const indieCostAvg = Math.round((resolvedCosts.independent[0] + resolvedCosts.independent[1]) / 2);
   const dealerCostAvg = Math.round((resolvedCosts.dealership[0] + resolvedCosts.dealership[1]) / 2);
@@ -57,10 +64,10 @@ export default function RiskComponentRow({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 min-w-0">
         <div className="min-w-0">
           <h3 className="font-sans text-sm sm:text-base font-semibold tracking-tight text-ink dark:text-zinc-50 leading-snug">
-            {item.name}
+            {displayName}
           </h3>
           <p className="text-xs font-sans text-muted dark:text-zinc-400 mt-0.5 truncate">
-            {item.category}
+            {displayCategory}
             {scheduleMode === 'oem' && item.oemFallacyBadge ? ' · OEM omission risk' : ''}
           </p>
         </div>

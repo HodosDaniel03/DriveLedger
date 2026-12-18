@@ -8,6 +8,11 @@
 
 import { VEHICLE_PRESETS } from './vehiclePresets.js';
 import { calculateTcoProjection, resolvePowertrainType } from './maintenanceData.js';
+import {
+  resolveBrandMarkets,
+  stripRegionPrefix,
+  isPresetAvailableInRegion,
+} from './regionalMarkets.js';
 
 export function slugifyBrandName(brandName) {
   return String(brandName || 'other')
@@ -48,12 +53,15 @@ function buildBrandDirectory() {
         else if (pt === 'ICE_DIESEL') powertrainCounts.diesel += 1;
         else powertrainCounts.gasoline += 1;
       }
+      const { markets, primaryRegion } = resolveBrandMarkets(slug, sortedModels);
       return {
         name,
         slug,
         models: sortedModels,
         modelCount: sortedModels.length,
         powertrainCounts,
+        markets,
+        primaryRegion,
       };
     });
 }
@@ -86,7 +94,8 @@ const BRAND_HUB_PATH_REGEX = /^\/vehicles\/([^/?#]+)\/?$/i;
 
 export function parseBrandHubPath(pathname) {
   if (!pathname || typeof pathname !== 'string') return null;
-  const match = pathname.match(BRAND_HUB_PATH_REGEX);
+  const { region, hasExplicitRegion, barePath } = stripRegionPrefix(pathname);
+  const match = barePath.match(BRAND_HUB_PATH_REGEX);
   if (!match) return null;
   const brand = getBrandBySlug(match[1]);
   if (!brand) return null;
@@ -95,7 +104,19 @@ export function parseBrandHubPath(pathname) {
     brandSlug: brand.slug,
     brandName: brand.name,
     brand,
+    region: hasExplicitRegion ? region : null,
   };
+}
+
+export function getBrandModelsForRegion(brandEntryOrSlug, regionId = null) {
+  const brand =
+    typeof brandEntryOrSlug === 'string'
+      ? getBrandBySlug(brandEntryOrSlug)
+      : brandEntryOrSlug;
+  if (!brand || !Array.isArray(brand.models)) return [];
+  if (!regionId) return brand.models;
+  const filtered = brand.models.filter((m) => isPresetAvailableInRegion(m, regionId));
+  return filtered.length > 0 ? filtered : brand.models;
 }
 
 const brandTelemetryCache = new Map();

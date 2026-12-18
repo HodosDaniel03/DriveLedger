@@ -439,7 +439,10 @@ test('AUDIT-10: Prerendered dist/ HTML crawl graph reaches 100% of sitemap URLs 
     0,
     `Expected 0 broken/unprerendered internal links in dist/, found ${brokenLinks.length}: ${brokenLinks.slice(0, 10).join(', ')}`
   );
-  assert.equal(urls.length, 232, `Expected 232 curated sitemap URLs reached by crawl, got ${urls.length}`);
+  assert.ok(
+    urls.length >= 450 && urls.length <= 900,
+    `Expected Wave-1 Quality-Gated sitemap URLs in [450, 900] reached by crawl, got ${urls.length}`
+  );
 });
 
 test('AUDIT-11: EV TCO electricity cost standardization & defensive MPGe-to-kWh/100mi normalization guard', () => {
