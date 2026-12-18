@@ -257,13 +257,19 @@ html.dark .dl-nav-popover {
   display: inline-flex;
   align-items: center;
   min-block-size: 2.25rem;
-  padding-inline: 0.6875rem;
+  padding-inline: 0.5rem;
   border-radius: 0.5rem;
   font-size: 0.8125rem;
   line-height: 1.4;
   font-weight: 500;
   color: #525852;
   transition: color 150ms ease, background-color 150ms ease;
+}
+
+@media (min-width: 1280px) {
+  .dl-nav-link {
+    padding-inline: 0.6875rem;
+  }
 }
 
 .dl-nav-link:hover {

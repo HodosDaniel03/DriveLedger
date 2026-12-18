@@ -355,7 +355,7 @@ export default function Navbar({
   return (
     <header className="sticky top-0 left-0 right-0 z-40 w-full max-w-full border-b border-border/90 bg-canvas/95 backdrop-blur-md dark:bg-[#09090B]/95 dark:border-zinc-800/90 transition-colors safe-area-x">
       {/* Strictly Single-Row Header: 56px (h-14) on mobile, 64px (h-16) on desktop (< 12% viewport height) */}
-      <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 h-14 lg:h-16 flex items-center justify-between gap-2 sm:gap-4 min-w-0">
+      <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-5 xl:px-10 h-14 lg:h-16 flex items-center justify-between gap-2 sm:gap-3 xl:gap-4 min-w-0">
         {/* Left: Brand Logo */}
         <a
           href={resolveNavHref('/')}
@@ -421,7 +421,9 @@ export default function Navbar({
                     : ''
                 }`}
               >
-                <span>{activeSecondaryTab ? activeSecondaryTab.label : 'More'}</span>
+                <span className="max-w-[9.5rem] xl:max-w-none truncate">
+                  {activeSecondaryTab ? activeSecondaryTab.label : 'More'}
+                </span>
                 <ChevronDown
                   aria-hidden="true"
                   className={`w-3.5 h-3.5 transition-transform duration-150 ${moreDropdownOpen ? 'rotate-180' : ''}`}
@@ -492,7 +494,7 @@ export default function Navbar({
           >
             <Search aria-hidden="true" className="w-3.5 h-3.5 shrink-0" />
             <span className="hidden xl:inline font-sans text-xs font-medium">Search</span>
-            <kbd className="hidden lg:inline-flex items-center px-1.5 py-0.5 rounded bg-surface-subtle dark:bg-zinc-800 border border-border/80 dark:border-zinc-700 font-mono text-[10px] text-muted dark:text-zinc-400">
+            <kbd className="hidden xl:inline-flex items-center px-1.5 py-0.5 rounded bg-surface-subtle dark:bg-zinc-800 border border-border/80 dark:border-zinc-700 font-mono text-[10px] text-muted dark:text-zinc-400">
               ⌘K
             </kbd>
           </button>
@@ -546,7 +548,7 @@ export default function Navbar({
               }`}
             >
               <GitCompare aria-hidden="true" className="w-3.5 h-3.5 text-[#183D22] dark:text-emerald-400 shrink-0" />
-              <span className="hidden sm:inline font-sans text-xs">Garage</span>
+              <span className="hidden sm:inline lg:hidden xl:inline font-sans text-xs">Garage</span>
               <span className="sr-only">Garage &amp; Compare</span>
               <span
                 data-testid="garage-count-badge"

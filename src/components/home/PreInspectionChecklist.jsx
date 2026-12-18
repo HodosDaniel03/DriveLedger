@@ -1655,6 +1655,7 @@ export default function PreInspectionChecklist({
         placement="ppi"
         vehicleName={isVehicleSelected ? selectedPreset.name : ''}
         purchasePriceUsd={isVehicleSelected ? askingPriceUsd : undefined}
+        vehiclePriceFormatted={isVehicleSelected ? formatCurrency(askingPriceUsd) : undefined}
         odometerMiles={isVehicleSelected ? odometerMiles : undefined}
       />
 
