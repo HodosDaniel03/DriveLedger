@@ -1377,7 +1377,7 @@ export default function PreInspectionChecklist({
   return (
     <section
       id="printable-checklist"
-      className="space-y-6 pb-24 lg:pb-0 scroll-pb-[calc(5rem+env(safe-area-inset-bottom,0px))] min-w-0 max-w-full overflow-x-clip"
+      className="space-y-6 pb-24 lg:pb-0 scroll-pb-[calc(5rem+env(safe-area-inset-bottom,0px))]"
     >
       {/* Clean Page Header (No Decorative Micro-Eyebrow or Extra Status Badges) */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-4 border-b border-border/80 dark:border-zinc-800 print:border-b-2 print:border-black min-w-0">

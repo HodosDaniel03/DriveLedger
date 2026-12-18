@@ -756,7 +756,13 @@ export default function Navbar({
       </div>
 
       {/* Dismissible Timezone-Based Region Suggestion Pill Bar */}
-      {suggestedRegion && (
+      {suggestedRegion &&
+        suggestedRegion !== region &&
+        !(
+          typeof window !== 'undefined' &&
+          window.location?.pathname &&
+          stripRegionPrefix(window.location.pathname).hasExplicitRegion
+        ) && (
         <div
           data-testid="region-suggestion-bar"
           className="border-t border-emerald-200/80 dark:border-emerald-900/50 bg-emerald-50/90 dark:bg-emerald-950/40 px-4 sm:px-6 lg:px-10 py-1.5"

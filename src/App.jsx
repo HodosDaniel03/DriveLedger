@@ -898,11 +898,14 @@ function DriveLedgerWorkspace() {
                 ? cleanVehicle.tab
                 : brandMatch
                   ? 'vehicles'
-                  : PATH_TO_TAB[
-                      location.pathname && location.pathname.length > 1 && location.pathname.endsWith('/')
-                        ? location.pathname.slice(0, -1)
-                        : location.pathname
-                    ] || PATH_TO_TAB[location.pathname]);
+                  : (() => {
+                      const { barePath } = stripRegionPrefix(location.pathname);
+                      const normalizedBare =
+                        barePath && barePath.length > 1 && barePath.endsWith('/')
+                          ? barePath.slice(0, -1)
+                          : barePath;
+                      return PATH_TO_TAB[normalizedBare] || PATH_TO_TAB[barePath];
+                    })());
     if (qTab && VALID_TABS.includes(qTab)) {
       const resolved = qTab === 'blog' ? 'guides' : qTab;
       setActiveTabState((prev) => (prev !== resolved ? resolved : prev));
@@ -1010,13 +1013,14 @@ function DriveLedgerWorkspace() {
                     ? cleanVehicle.tab
                     : brandMatch
                       ? 'vehicles'
-                      : PATH_TO_TAB[
-                          window.location.pathname &&
-                          window.location.pathname.length > 1 &&
-                          window.location.pathname.endsWith('/')
-                            ? window.location.pathname.slice(0, -1)
-                            : window.location.pathname
-                        ] || PATH_TO_TAB[window.location.pathname]) ||
+                      : (() => {
+                          const { barePath } = stripRegionPrefix(window.location.pathname);
+                          const normalizedBare =
+                            barePath && barePath.length > 1 && barePath.endsWith('/')
+                              ? barePath.slice(0, -1)
+                              : barePath;
+                          return PATH_TO_TAB[normalizedBare] || PATH_TO_TAB[barePath];
+                        })()) ||
           'overview';
         const resolved = qTab === 'blog' ? 'guides' : qTab;
         setActiveTabState(
